@@ -45,7 +45,8 @@
     raw: {}, cv: document.createElement('canvas'), cc: null, wFull: null, wNum: null, run: 0, miss: 0, last: {}, prev: {}, sent: { p: '', h: '' },
   };
   R.vid.muted = true; R.vid.playsInline = true; R.cc = R.cv.getContext('2d', { willReadFrequently: true });
-  try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); } catch (e) {}
+  try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); R.flip = localStorage.getItem('tmFlip') === '1'; } catch (e) {}
+  R.setFlip = on => { R.flip = !!on; try { localStorage.setItem('tmFlip', on ? '1' : ''); } catch (e) {} R.layout = null; };
   const saveLayout = () => { try { localStorage.setItem('tmLayout', JSON.stringify(R.layout)); } catch (e) {} };
 
   function loadLib() {
@@ -62,7 +63,7 @@
   function frame(scale) {
     const v = R.vid, w = v.videoWidth, h = v.videoHeight; if (!w || !h) return null;
     const W = Math.round(w * scale), H = Math.round(h * scale);
-    R.cv.width = W; R.cv.height = H; R.cc.drawImage(v, 0, 0, W, H);
+    R.cv.width = W; R.cv.height = H; R.cc.save(); if (R.flip) { R.cc.translate(W, 0); R.cc.scale(-1, 1); } R.cc.drawImage(v, 0, 0, W, H); R.cc.restore();
     const im = R.cc.getImageData(0, 0, W, H), d = im.data; let sum = 0;
     for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; sum += g; }
     if (sum / (d.length / 4) < 120) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
@@ -170,7 +171,12 @@
     while (R.run === id) {
       try {
         if (!R.vid.videoWidth) { R.state = 'waiting'; await new Promise(r => setTimeout(r, 400)); continue; }
-        if (!R.layout || !R.layout.fields) { if (!(await locate())) await new Promise(r => setTimeout(r, 2500)); continue; }
+        if (!R.layout || !R.layout.fields) {
+          if (await locate()) continue;
+          R.flip = !R.flip;                                   // maybe the camera mirrors the picture: try it the other way round
+          if (await locate()) { try { localStorage.setItem('tmFlip', R.flip ? '1' : ''); } catch (e) {} continue; }
+          R.flip = !R.flip; await new Promise(r => setTimeout(r, 2500)); continue;
+        }
         R.state = 'reading'; await readPass();
       } catch (e) { console.warn('reader', e); await new Promise(r => setTimeout(r, 1000)); }
     }
