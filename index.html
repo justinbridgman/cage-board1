@@ -164,6 +164,7 @@
   #drawer .status { font-size:12px; color:#bfb5d6; margin:6px 0; }
   #drawer .status b { color:#fff; }
   /* cage additions: iPad pairing card + TrackMan screen reader preview */
+  #webView { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; z-index:1; }
   .pair { position:absolute; inset:0; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center;
           font:600 26px var(--display); letter-spacing:1px; text-transform:uppercase; color:#e7defa; background:radial-gradient(70% 60% at 50% 45%, #22123d, #000); }
   .pair .qr { background:#fff; padding:12px; border-radius:12px; line-height:0; }
@@ -184,6 +185,7 @@
 
     <section class="video" id="video">
       <canvas></canvas>
+      <iframe id="webView" hidden allow="autoplay; fullscreen; display-capture; camera; microphone; clipboard-read; clipboard-write" referrerpolicy="no-referrer" title="Web page video"></iframe>
       <img class="src" alt="">
       <div class="msg" id="camMsg">Connecting to camera…</div>
       <div class="delayTag" id="delayTag" hidden></div>
@@ -294,8 +296,10 @@
 
   <h3>Camera</h3>
   <label>Video from
-    <select id="sCamMode"><option value="ipad">iPad or iPhone over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="window">A window or tab on this computer (e.g. Zoom / Teams screen share, OnForm)</option><option value="axis">Camera address (below)</option></select>
+    <select id="sCamMode"><option value="ipad">iPad or iPhone over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="window">A window or tab on this computer (e.g. Zoom / Teams screen share, OnForm)</option><option value="web">A web page in the middle (e.g. AirDroid Cast for OnForm — live, no delay)</option><option value="axis">Camera address (below)</option></select>
   </label>
+  <label id="webRow">Web page address <input type="text" id="sWebUrl" spellcheck="false"></label>
+  <div class="note" id="webNote">Shows the page live in the middle (no delay). If the middle stays blank, that site doesn’t allow being shown inside another page — open it in its own tab and use “A window or tab” instead.</div>
   <label id="camDevRow">Camera plugged in <select id="sCamDev"></select></label>
   <div class="status" id="ipadStatus"></div>
   <div class="btns"><button id="newCode" type="button">New pairing code</button><button id="pickWin" type="button" class="primary">Pick the window / tab</button></div>
@@ -378,7 +382,7 @@
     title: 'LSU *Baseball*', sub: 'Alex Box Stadium',
     stats: ['speed', 'effVelo', 'spin', 'ivb', 'hb', 'type', 'exitVelo', 'launch', 'dist', 'hitSpin'],
     col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [], cam: '', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
-    camMode: 'ipad', camDev: '', code: '', trDev: '', source: 'screen', feed: 'ws://130.39.196.107/databroadcaster/broadcasthub', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
+    camMode: 'ipad', webUrl: 'https://webcast.airdroid.com/', camDev: '', code: '', trDev: '', source: 'screen', feed: 'ws://130.39.196.107/databroadcaster/broadcasthub', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
   }, store.get('settings', {}));
   if (S.zoneN !== 'hitter') S.zoneN = '1';
   if (!store.get('portableDefault', false)) { if (S.source === 'live' || S.source === 'demo') S.source = 'screen'; store.set('portableDefault', true); }
@@ -817,8 +821,15 @@
     };
     function clear() { frames.forEach(f => f.bm.close()); frames = []; }
     function stopDev() { if (devStream) devStream.getTracks().forEach(t => t.stop()); devStream = null; }
+    function showWeb() {
+      const w = $('webView'), on = S.camMode === 'web';
+      w.hidden = !on;
+      if (on) { const u = (S.webUrl || '').trim(); if (u && w.dataset.u !== u) { w.dataset.u = u; w.src = /^https?:\/\//i.test(u) ? u : 'https://' + u; } }
+      else if (w.dataset.u) { w.dataset.u = ''; w.removeAttribute('src'); }
+    }
     async function connect() {
-      connected = false; clear(); clearTimeout(retryT); clearInterval(sampler);
+      connected = false; clear(); clearTimeout(retryT); clearInterval(sampler); showWeb();
+      if (S.camMode === 'web') { stopDev(); vid.srcObject = null; img.removeAttribute('src'); $('camMsg').hidden = true; return; }
       if (S.camMode === 'axis' && !S.cam) { stopDev(); vid.srcObject = null; img.removeAttribute('src'); $('camMsg').hidden = false; $('camMsg').textContent = 'Type a camera address on the video toolbar, or pick iPad camera'; return; }
       if (S.camMode === 'axis') {
         stopDev(); vid.srcObject = null;
@@ -863,6 +874,7 @@
       const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      if (S.camMode === 'web') { ipad.showPair(false); $('delayTag').hidden = true; $('camMsg').hidden = true; $('vState').textContent = 'Web page · live'; return requestAnimationFrame(draw); }
       const tag = $('delayTag'), on = live();
       ipad.showPair(S.camMode === 'ipad' && !on);
       if (!on) { tag.hidden = true; if (S.camMode === 'ipad') $('camMsg').hidden = true; return requestAnimationFrame(draw); }
@@ -885,7 +897,7 @@
         try { ctx.drawImage(pic, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch {}
       }
       tag.hidden = false; tag.textContent = S.delay > 0 ? `DELAYED ${S.delay}s` : 'LIVE';
-      const [sw, sh] = size(src()), name = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera' : S.camMode === 'window' ? 'Window' : 'Connected';
+      const [sw, sh] = size(src()), name = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera' : S.camMode === 'window' ? 'Window' : 'Connected';   // (web pages are handled above)
       $('vState').textContent = `${name} · ${sw}×${sh}`;
       $('camStatus').innerHTML = `<b>${name}</b> · ${sw}×${sh}${S.delay ? ` · ~${Math.round(frames.length * sw * sh * 4 / 1048576)} MB buffered` : ''}`;
       requestAnimationFrame(draw);
@@ -1397,7 +1409,7 @@
   function fillAngles() {
     const list = $('vAngleList'); list.innerHTML = '';
     const cur = S.camMode === 'axis' ? S.cams.findIndex(c => normUrl(c.url) === normUrl(S.cam)) : -1;
-    [['ipad', 'iPad / iPhone', 'scan the QR code'], ['device', 'Camera plugged in', 'USB / capture'], ['window', 'Window or tab', 'Zoom / Teams / OnForm']].forEach(([m, name, sub]) => {
+    [['ipad', 'iPad / iPhone', 'scan the QR code'], ['device', 'Camera plugged in', 'USB / capture'], ['window', 'Window or tab', 'Zoom / Teams / OnForm'], ['web', 'Web page', 'OnForm via AirDroid Cast · live']].forEach(([m, name, sub]) => {
       const b = document.createElement('button'); b.type = 'button'; if (S.camMode === m) b.className = 'on';
       b.textContent = name; const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm);
       b.onclick = async () => { $('vAngleList').hidden = true; if (m === 'window') { if (await cam.pickWindow()) { $('sCamMode').value = 'window'; showCamRows(); syncCamBar(); } return; } S.camMode = m; save(); $('sCamMode').value = m; showCamRows(); syncCamBar(); cam.connect(); };
@@ -1410,7 +1422,7 @@
       b.onclick = () => { $('vAngleList').hidden = true; S.cam = c.url; S.camMode = 'axis'; save(); $('sCamMode').value = 'axis'; showCamRows(); syncCamBar(); cam.connect(); };
       list.appendChild(b);
     });
-    $('vAngleName').textContent = S.camMode === 'window' ? 'Window or tab' : S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera plugged in' : cur >= 0 ? S.cams[cur].name : 'Typed address';
+    $('vAngleName').textContent = S.camMode === 'web' ? 'Web page' : S.camMode === 'window' ? 'Window or tab' : S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera plugged in' : cur >= 0 ? S.cams[cur].name : 'Typed address';
     $('vRemove').disabled = cur < 0;
   }
   function syncCamBar() {
@@ -1467,11 +1479,12 @@
   $('sTypeSrc').addEventListener('change', e => { S.typeSource = e.target.value; save(); });
 
   // video source + TrackMan screen controls
-  const showCamRows = () => { $('camDevRow').hidden = S.camMode !== 'device'; $('newCode').hidden = S.camMode !== 'ipad'; $('pickWin').hidden = S.camMode !== 'window'; ipad.status(); };
+  const showCamRows = () => { $('webRow').hidden = $('webNote').hidden = S.camMode !== 'web'; $('camDevRow').hidden = S.camMode !== 'device'; $('newCode').hidden = S.camMode !== 'ipad'; $('pickWin').hidden = S.camMode !== 'window'; ipad.status(); };
   $('sCamMode').value = S.camMode; showCamRows();
   $('sCamMode').addEventListener('change', async e => { S.camMode = e.target.value; save(); showCamRows(); syncCamBar(); if (S.camMode === 'window') { if (!(await cam.pickWindow())) cam.connect(); } else cam.connect(); });
   $('sCamDev').addEventListener('change', e => { S.camDev = e.target.value; save(); if (S.camMode === 'device') cam.connect(); });
   $('newCode').onclick = () => ipad.newCode();
+  $('sWebUrl').value = S.webUrl || ''; $('sWebUrl').addEventListener('change', e => { S.webUrl = e.target.value.trim(); save(); if (S.camMode === 'web') cam.connect(); });
   $('pickWin').onclick = async () => { if (await cam.pickWindow()) { syncCamBar(); } };
   $('camMsg').addEventListener('click', async () => { if (S.camMode === 'window' && await cam.pickWindow()) syncCamBar(); });
   $('sTrDev').addEventListener('change', e => { S.trDev = e.target.value; save(); });
