@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cage Delay Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: stadium video board — loud numbers, nothing else
+   IDEA: the Stadium Scoreboard, with a real delayed camera in the middle
+   PICTURE: the delayed cage video, center, full height
+   COLOUR and TYPE: LSU purple #3F1A70 / gold #FDD023 on black; Teko numerals, Inter labels
+   LAYOUT: 1920x1080 stage scaled to the screen; 420 | video | 420; footer band */
+:root{color-scheme:dark;--gold:#FDD023;--purple:#3F1A70;--deep:#160A2A;--lav:#B8A8DA;--ink:#1A0B33}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%);display:flex;flex-direction:column;padding:20px;gap:16px}
+.row{flex:1;display:flex;gap:16px;min-height:0}
+.side{width:420px;flex:none;display:flex;flex-direction:column;gap:12px}
+.big{background:var(--gold);color:var(--ink);border-radius:6px;padding:14px 18px 4px;display:flex;flex-direction:column}
+.lbl{font:800 20px Inter,sans-serif;letter-spacing:3px}
+.bigv{display:flex;align-items:baseline;justify-content:space-between}
+.bigv b{font:700 170px/1 Teko,sans-serif;flex:1;min-width:0;white-space:nowrap;overflow:hidden}.bigv i{font:700 40px Teko,sans-serif;font-style:normal}
+.bar{background:var(--purple);border-radius:6px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar span{font:800 18px Inter,sans-serif;letter-spacing:2px;color:#E6DDF5}
+.bar b{font:700 58px/1 Teko,sans-serif;color:var(--gold);letter-spacing:2px;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:14px;flex:1;min-width:0}
+.fit{display:block;white-space:nowrap;overflow:hidden;min-width:0}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;flex:none}
+.tile{background:var(--deep);border:2px solid var(--purple);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between}
+.tile span{font:800 15px Inter,sans-serif;letter-spacing:1.5px;color:var(--lav)}
+.tile b{font:600 72px/1 Teko,sans-serif;white-space:nowrap}
+.grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0}
+.span2{grid-column:span 2}
+#zoneT{flex:1;min-height:0}#zone{flex:1;width:100%;min-height:0}
+.call{font:700 34px/1 Teko,sans-serif;letter-spacing:2px;padding:4px 12px 0;border-radius:4px;background:#2A1550;color:var(--lav)}
+.call.k{background:var(--gold);color:var(--ink)}
+.ctp{flex-direction:row;align-items:center;gap:14px}
+.sess{font:700 17px Inter,sans-serif;letter-spacing:1.5px;color:var(--lav);display:flex;justify-content:space-between;padding:10px 14px;border-radius:6px;background:#0C0618;border:2px solid #24114A}
+.sess b{color:#fff;font-weight:800}
+#mid{flex:1;position:relative;border-radius:6px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#22301f 0%,#141a13 45%,#070907 100%)}
+#out{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#hdr{position:absolute;left:0;top:0;right:0;height:60px;background:linear-gradient(180deg,rgba(0,0,0,.8),rgba(0,0,0,0));display:flex;align-items:center;justify-content:space-between;padding:0 22px;font:800 17px Inter,sans-serif;letter-spacing:3px}
+#rep{color:var(--gold)}#src{display:flex;align-items:center;gap:10px;letter-spacing:2px}
+#led{width:12px;height:12px;border-radius:50%;background:#777}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font:700 24px Inter,sans-serif;letter-spacing:2px;color:rgba(255,255,255,.75);pointer-events:none;padding:40px}
+#msg small{font:600 20px Inter,sans-serif;letter-spacing:.5px;color:rgba(255,255,255,.55);max-width:760px;line-height:1.5}
+#msg code{color:var(--gold);font:700 24px Inter,sans-serif;letter-spacing:.5px}
+#qr{background:#fff;padding:10px;border-radius:8px;line-height:0}#qr svg{width:220px;height:220px}
+#prog{width:420px;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}#prog i{display:block;height:100%;width:0;background:var(--gold)}
+#live{position:absolute;right:18px;bottom:18px;width:384px;height:216px;border:3px solid #fff;border-radius:4px;background:#000;display:none}
+#liveL{position:absolute;right:28px;bottom:200px;font:800 14px Inter,sans-serif;letter-spacing:2px;background:#D7281C;padding:4px 8px;border-radius:3px;display:none}
+footer{height:112px;flex:none;border-radius:6px;background:linear-gradient(180deg,#3F1A70,#29104F);display:flex;align-items:center;justify-content:space-between;padding:0 40px}
+footer .t{font:700 46px Teko,sans-serif;letter-spacing:3px;color:var(--gold)}
+footer .m{font:800 22px Inter,sans-serif;letter-spacing:5px;color:#E6DDF5}
+footer .r{font:700 40px Teko,sans-serif;letter-spacing:2px;color:#E6DDF5;font-variant-numeric:tabular-nums}
+.pop{animation:pop .5s ease-out}@keyframes pop{0%{filter:brightness(1.8);transform:scale(1.04)}100%{filter:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+/* controls: real-size, outside the scaled stage */
+#ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(980px,calc(100vw - 24px));background:rgba(22,10,42,.94);border:1px solid #5B2E9A;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;font:600 15px Inter,sans-serif;transition:opacity .3s;z-index:5;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#ctl.hide{opacity:0;pointer-events:none}
+.g{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.g>label{color:var(--lav);font-weight:700}
+.seg{display:flex;border:1px solid #5B2E9A;border-radius:8px;overflow:hidden}
+button{font:700 15px Inter,sans-serif;color:#fff;background:#2A1550;border:0;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#3F1A70}button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button[aria-pressed=true]{background:var(--gold);color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+.btn{border-radius:8px;border:1px solid #5B2E9A}
+input[type=range]{width:150px;accent-color:var(--gold)}
+input[type=number]{width:72px;font:600 16px Inter,sans-serif;background:#0C0618;color:#fff;border:1px solid #5B2E9A;border-radius:8px;min-height:44px;padding:0 8px}
+output{font-variant-numeric:tabular-nums;min-width:58px;font-weight:800;color:var(--gold)}
+.note{flex-basis:100%;color:#9B8BC0;font-size:13px;font-weight:500}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="row">
+    <section class="side">
+      <div class="big" id="pvB"><span class="lbl">PITCH SPEED</span><div class="bigv"><b id="pv">––</b><i>MPH</i></div></div>
+      <div class="bar"><span>PITCH</span><b><i class="dot" id="pdot" style="background:#555"></i><span id="pt" class="fit" style="font:inherit;color:inherit;letter-spacing:inherit">––</span></b></div>
+      <div class="tile" id="zoneT">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>LOCATION · PITCHER'S VIEW</span><em class="call" id="call" style="font-style:normal">––</em></div>
+        <svg id="zone" viewBox="0 0 380 330" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </section>
+    <section id="mid">
+      <canvas id="out" width="1280" height="720"></canvas>
+      <div id="msg"></div>
+      <div id="hdr"><span id="rep">REPLAY · 2.5s</span><span id="src"><i id="led"></i><span id="srcT">NO CAMERA</span></span></div>
+      <canvas id="live" width="384" height="216"></canvas><div id="liveL">LIVE</div>
+    </section>
+    <section class="side">
+      <div class="big" id="evB" style="box-shadow:0 0 0 4px #000,0 0 0 6px #FDD023"><span class="lbl">EXIT VELO</span><div class="bigv"><b id="ev">––</b><i>MPH</i></div></div>
+      <div class="bar"><span>DISTANCE</span><b id="dist" class="fit" style="text-align:right">––</b></div>
+      <div class="grid">
+        <div class="tile"><span>LAUNCH °</span><b id="la">––</b></div>
+        <div class="tile"><span>SPRAY °</span><b id="sp">––</b></div>
+        <div class="tile span2 ctp">
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"><span>CONTACT POINT</span><b id="cp" class="fit" style="font-size:58px">––</b></div>
+          <svg style="flex:none" width="96" height="120" viewBox="0 0 96 120"><line x1="0" y1="62" x2="96" y2="62" stroke="#FDD023" stroke-width="2"/><polygon points="13,64 83,64 83,93 48,118 13,93" fill="#F4F4F4"/><circle id="cpd" cx="48" cy="40" r="9" fill="#D7281C" stroke="#fff" stroke-width="2" opacity="0"/></svg>
+        </div>
+      </div>
+      <div class="sess"><span>SWINGS <b id="sN">0</b></span><span>AVG EV <b id="sA">––</b></span><span>MAX <b id="sM">––</b></span></div>
+    </section>
+  </div>
+  <footer><span class="t">LSU</span><span class="m" id="foot">HITTING LAB · CAGE DELAY</span><span class="r" id="clock">––</span></footer>
+</div>
+
+<div id="ctl">
+  <div class="g"><label>Video</label><div class="seg" role="group" aria-label="Video source">
+    <button id="bIpad" data-s="ipad">iPad</button><button id="bCam" data-s="cam">This computer</button><button id="bDemo" data-s="demo">Demo</button></div></div>
+  <div class="g"><label for="dly">Delay</label><button class="btn" id="dm" aria-label="Less delay">−</button><input type="range" id="dly" min="0.5" max="10" step="0.5"><button class="btn" id="dp" aria-label="More delay">+</button><output id="dlyV">2.5 s</output></div>
+  <div class="g"><label for="syn">Data sync</label><input type="range" id="syn" min="-500" max="500" step="10"><output id="synV">0 ms</output></div>
+  <div class="g"><label for="hgt">Hitter height (in)</label><input type="number" id="hgt" min="60" max="82" step="1"></div>
+  <div class="g"><button class="btn" id="bLive" aria-pressed="false">Live inset</button><button class="btn" id="bTest">Test swing</button><button class="btn" id="bFs">Full screen</button></div>
+  <div class="note" id="note">Keys: ← → delay · L live inset · T test swing · F full screen. Controls hide after a few seconds; move the mouse to bring them back.</div>
+</div>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),out=$('out'),octx=out.getContext('2d'),msg=$('msg');
+
+/* ---------- settings ---------- */
+const S={delay:2.5,sync:0,height:72,live:false,source:'demo'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('cageBoard')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('cageBoard',JSON.stringify(S))}catch(e){}};
+const MAXD=10;
+
+/* ---------- Hitting Lab conventions: pitch colours + 2027 zone ---------- */
+const PCOL={fastball:'#E63C3C',fourseam:'#E63C3C',sinker:'#F58C28',cutter:'#961E3C',slider:'#F0C828',sweeper:'#C8E614',curveball:'#28A0E6',knucklecurve:'#28A0E6',slurve:'#28B4C8',changeup:'#3CC846',splitter:'#3CC896'};
+const pcol=t=>PCOL[String(t||'').toLowerCase().replace(/[\s_-]/g,'')]||'#C8C8C8';
+const BALL_R=1.45/12;
+const zoneBox=()=>{const h=+S.height;return h>=48&&h<=90?{half:9.5/12,bot:0.24*h/12,top:0.56*h/12}:{half:0.83,bot:1.38,top:3.62}};
+
+/* ---------- fit 1920x1080 stage to the screen ---------- */
+const fit=()=>{const k=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${k})`};
+addEventListener('resize',fit);fit();
+
+/* ---------- delay line: encode every frame, decode it N seconds later ---------- */
+class Delay{
+  constructor(){this.bmps=[];this.chunks=[];this.reset()}
+  reset(){
+    for(const k of ['enc','dec'])try{this[k]&&this[k].state!=='closed'&&this[k].close()}catch(e){}
+    this.enc=this.dec=null;this.chunks=[];this.ptr=0;this.need=true;this.lastKey=0;this.lastTs=-1;this.size=null;this.setting=false;this.srcW=this.srcH=0;this.wc=false;
+    for(const b of this.bmps)b.bmp.close();this.bmps=[];
+    if(this.frame){this.frame.close();this.frame=null}this.fresh=false;this.shown=false;
+  }
+  oldest(){const a=this.wc?this.chunks:this.bmps;return a.length?a[0].ts:null}
+  async setup(w,h){
+    let sc=Math.min(1,1280/w);let W=Math.round(w*sc/2)*2,H=Math.round(h*sc/2)*2;
+    this.wc=false;
+    if(window.VideoEncoder&&window.VideoDecoder&&window.VideoFrame){
+      for(const codec of ['avc1.640028','avc1.42E028','vp8']){
+        const ec={codec,width:W,height:H,bitrate:8e6,framerate:60,latencyMode:'realtime'};if(codec.startsWith('avc'))ec.avc={format:'annexb'};
+        const dc={codec,codedWidth:W,codedHeight:H};
+        try{const a=await VideoEncoder.isConfigSupported(ec),b=await VideoDecoder.isConfigSupported(dc);if(a.supported&&b.supported){this.ec=ec;this.dc=dc;this.wc=true;break}}catch(e){}
+      }
+    }
+    if(!this.wc){sc=Math.min(1,854/w);W=Math.round(w*sc/2)*2;H=Math.round(h*sc/2)*2}
+    this.cap=document.createElement('canvas');this.cap.width=W;this.cap.height=H;this.cctx=this.cap.getContext('2d');this.size=[W,H];
+    if(this.wc){
+      this.enc=new VideoEncoder({output:c=>this.chunks.push({ts:c.timestamp/1000,key:c.type==='key',c}),error:e=>{console.warn('encoder',e);this.toBitmaps()}});
+      this.enc.configure(this.ec);
+      this.dec=new VideoDecoder({output:f=>{if(this.frame)this.frame.close();this.frame=f;this.fresh=true},error:e=>{console.warn('decoder',e);this.need=true}});
+    }
+  }
+  toBitmaps(){this.wc=false;this.chunks=[];this.size=null;this.srcW=0}
+  capture(src,w,h,now){
+    if(!w||!h||this.setting)return;
+    if(!this.size||w!==this.srcW||h!==this.srcH){this.reset();this.srcW=w;this.srcH=h;this.setting=true;this.setup(w,h).finally(()=>{this.setting=false});return}
+    const [W,H]=this.size;this.cctx.drawImage(src,0,0,W,H);
+    if(this.wc){
+      if(this.enc.state!=='configured'||this.enc.encodeQueueSize>8)return;
+      const f=new VideoFrame(this.cap,{timestamp:Math.round(now*1000)});const key=now-this.lastKey>1000;if(key)this.lastKey=now;
+      try{this.enc.encode(f,{keyFrame:key})}catch(e){console.warn(e)}f.close();
+    }else{
+      if(now-(this.lastCap||0)<30)return;this.lastCap=now;
+      createImageBitmap(this.cap).then(b=>this.bmps.push({ts:now,bmp:b})).catch(()=>{});
+    }
+  }
+  render(now){
+    const target=now-S.delay*1000;let ok=false;
+    if(this.wc&&this.dec){
+      if(this.need||target<this.lastTs-5){
+        let i=-1;for(let j=0;j<this.chunks.length&&this.chunks[j].ts<=target;j++)if(this.chunks[j].key)i=j;
+        if(i>=0){try{this.dec.reset();this.dec.configure(this.dc);this.ptr=i;this.need=false;this.lastTs=-1}catch(e){console.warn(e)}}
+      }
+      if(!this.need){
+        while(this.ptr<this.chunks.length&&this.chunks[this.ptr].ts<=target&&this.dec.decodeQueueSize<24){const c=this.chunks[this.ptr++];try{this.dec.decode(c.c)}catch(e){this.need=true;break}this.lastTs=c.ts}
+      }
+      if(this.frame&&this.fresh){this.draw(this.frame,this.frame.displayWidth,this.frame.displayHeight);this.fresh=false}
+      ok=this.shown&&!this.need&&this.lastTs>0;
+      const cut=now-(MAXD+1.5)*1000;let k=0;for(let j=0;j<this.ptr&&this.chunks[j].ts<cut;j++)if(this.chunks[j].key)k=j;
+      if(k>0){this.chunks.splice(0,k);this.ptr-=k}
+    }else if(this.bmps.length){
+      let pick=-1;for(let j=0;j<this.bmps.length&&this.bmps[j].ts<=target;j++)pick=j;
+      if(pick>=0&&pick!==this.lastPick){const b=this.bmps[pick].bmp;this.draw(b,b.width,b.height);this.lastPick=pick}
+      ok=pick>=0;
+      const cut=now-(MAXD+1.5)*1000;let k=0;while(k<this.bmps.length-1&&this.bmps[k].ts<cut&&k<pick){this.bmps[k].bmp.close();k++}
+      if(k){this.bmps.splice(0,k);this.lastPick=-1}
+    }
+    return ok;
+  }
+  draw(img,w,h){if(out.width!==w||out.height!==h){out.width=w;out.height=h}octx.drawImage(img,0,0,w,h);this.shown=true}
+}
+const D=new Delay();
+
+/* ---------- demo source: a synthetic cage with a running clock ---------- */
+const demo={cv:document.createElement('canvas'),t0:performance.now(),n:-1,cur:null};
+demo.cv.width=1280;demo.cv.height=720;demo.ctx=demo.cv.getContext('2d');
+const TYPES=[['Fastball',88,4],['Sinker',87,3],['Slider',79,4],['Changeup',80,3],['Curveball',74,4]];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function newPitch(){
+  const [type,v,s]=TYPES[Math.floor(Math.random()*TYPES.length)];
+  const z=zoneBox(),velo=+(v+rnd(-s,s)).toFixed(1);
+  const p={type,velo,px:+rnd(-1.15,1.15).toFixed(2),pz:+rnd(z.bot-0.45,z.top+0.4).toFixed(2),flight:60.5/(velo*1.4667)*1000*0.95};
+  const inZ=Math.abs(p.px)<=z.half+BALL_R&&p.pz>=z.bot-BALL_R&&p.pz<=z.top+BALL_R;
+  p.hit=Math.random()<(inZ?0.8:0.35);
+  if(p.hit){const ev=rnd(72,108),la=rnd(-12,38);p.ev=+ev.toFixed(1);p.la=Math.round(la);p.sp=Math.round(rnd(-38,38));
+    p.dist=Math.max(8,Math.round(la<5?ev*1.1:ev*3.6*Math.sin(Math.min(la,45)*Math.PI/90)*1.55+40));p.cp=+rnd(-3,11).toFixed(1)}
+  return p;
+}
+function demoStep(now){
+  const P=4200,t=now-demo.t0,n=Math.floor(t/P),ph=t-n*P,rel=1400;
+  if(n!==demo.n){demo.n=n;demo.cur=newPitch();demo.sent=false}
+  const p=demo.cur,cross=rel+p.flight,c=demo.ctx,W=1280,H=720;
+  if(!demo.sent&&ph>=cross){demo.sent=true;const at=demo.t0+n*P+cross;
+    addEvent({type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz},at);
+    if(p.hit)addEvent({type:'hit',ev:p.ev,la:p.la,dist:p.dist,spray:p.sp,contact:p.cp},at+5)}
+  // scene
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0f1a12');g.addColorStop(1,'#1d2b1c');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=1;c.beginPath();for(let x=-H;x<W;x+=34){c.moveTo(x,0);c.lineTo(x+H,H);c.moveTo(x+H,0);c.lineTo(x,H)}c.stroke();
+  c.fillStyle='#2f6b34';c.fillRect(0,600,W,120);c.fillStyle='#24552a';for(let x=0;x<W;x+=80)c.fillRect(x,600,40,120);
+  c.fillStyle='#3a3f46';c.fillRect(70,430,110,170);c.fillStyle='#22262b';c.beginPath();c.arc(150,450,34,0,7);c.fill();
+  c.fillStyle='#eee';c.fillRect(860,598,90,8);
+  const zy=v=>600-v*85,hx=930,hy=420;
+  let a;const sw0=cross-170,sw1=cross+230;
+  if(ph<sw0)a=-0.9;else if(ph<sw1)a=-0.9-((ph-sw0)/(sw1-sw0))*(Math.PI+1.1);else a=-0.9-(Math.PI+1.1);
+  if(!p.hit&&ph>=sw0)a=-0.9-Math.min(1,(ph-sw0)/(sw1-sw0))*(Math.PI+1.1);
+  c.fillStyle='#d9d4c7';c.fillRect(985,450,34,150);c.fillRect(965,520,22,80);
+  c.fillStyle='#5B2E9A';c.fillRect(968,330,60,130);c.fillStyle='#FDD023';c.beginPath();c.arc(998,305,30,0,7);c.fill();
+  c.strokeStyle='#c8a06a';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+175*Math.cos(a),hy+175*Math.sin(a));c.stroke();
+  c.strokeStyle='#e8e0d0';c.lineWidth=14;c.beginPath();c.moveTo(985,360);c.lineTo(hx,hy);c.stroke();
+  let bx=null,by=null;
+  if(ph>=rel&&ph<cross){const k=(ph-rel)/p.flight;bx=160+k*(870-160);by=455+k*(zy(p.pz)-455)}
+  else if(ph>=cross&&ph<cross+1100){const k=(ph-cross)/1000;
+    if(p.hit){const s=p.ev*9;bx=870-k*s*Math.cos(p.la*Math.PI/180);by=zy(p.pz)-k*s*Math.sin(p.la*Math.PI/180)+k*k*260}
+    else{bx=870+k*500;by=zy(p.pz)+k*120}}
+  if(bx!==null&&bx>-20&&bx<W+20&&by<700){c.fillStyle='#fff';c.beginPath();c.arc(bx,by,9,0,7);c.fill()}
+  const d=new Date();c.fillStyle='rgba(0,0,0,.55)';c.fillRect(W-330,24,306,58);c.fillStyle='#fff';c.font='700 34px Inter, sans-serif';c.textAlign='right';
+  c.fillText(d.toLocaleTimeString([],{hour12:false})+'.'+String(Math.floor(d.getMilliseconds()/100)),W-42,66);
+  c.font='800 16px Inter, sans-serif';c.textAlign='left';c.fillStyle='rgba(255,255,255,.7)';c.fillText('DEMO CAMERA · CLOCK BURNED IN',28,48);
+}
+
+/* ---------- data events, held until the delayed video reaches them ---------- */
+const Q=[],hist=[],sess={n:0,sum:0,max:0};
+function addEvent(e,at){e.t=at??performance.now();Q.push(e);Q.sort((a,b)=>a.t-b.t)}
+const fmt=(v,d=1)=>v==null||isNaN(v)?'––':(+v).toFixed(d);
+const fitT=(el,max)=>{let s=max;el.style.fontSize=s+"px";while(el.scrollWidth>el.clientWidth+1&&s>20){s-=4;el.style.fontSize=s+"px"}};
+const pop=el=>{el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')};
+function apply(e){
+  if(e.type==='pitch'){
+    $('pv').textContent=fmt(e.velo);fitT($('pv'),170);pop($('pvB'));
+    $('pt').textContent=(e.ptype||'––').toUpperCase();$('pdot').style.background=pcol(e.ptype);fitT($('pt'),58);
+    if(e.px!=null&&e.pz!=null){hist.push({px:+e.px,pz:+e.pz,c:pcol(e.ptype)});if(hist.length>6)hist.shift()}
+    drawZone(e);
+  }else if(e.type==='hit'){
+    $('ev').textContent=fmt(e.ev);fitT($('ev'),170);pop($('evB'));
+    $('dist').textContent=e.dist!=null?Math.round(e.dist)+' FT':'––';fitT($('dist'),58);
+    $('la').textContent=e.la!=null?Math.round(e.la)+'°':'––';
+    $('sp').textContent=e.spray!=null?Math.abs(Math.round(e.spray))+'° '+(e.spray<0?'L':e.spray>0?'R':''):'––';
+    const cp=e.contact;$('cp').textContent=cp!=null?(cp>=0?'+':'')+fmt(cp)+'" '+(cp>=0?'OUT FRONT':'DEEP'):'––';fitT($('cp'),58);
+    const dot=$('cpd');if(cp!=null){dot.setAttribute('cy',Math.max(10,Math.min(110,62-cp*2.6)));dot.setAttribute('opacity',1)}
+    if(e.ev!=null){sess.n++;sess.sum+=+e.ev;sess.max=Math.max(sess.max,+e.ev);$('sN').textContent=sess.n;$('sA').textContent=fmt(sess.sum/sess.n);$('sM').textContent=fmt(sess.max)}
+  }
+}
+function drawZone(e){
+  const z=zoneBox(),W=380,H=330,x0=-2,x1=2,y0=0.4,y1=4.6,X=v=>(v-x0)/(x1-x0)*W,Y=v=>H-(v-y0)/(y1-y0)*H,r=X(BALL_R)-X(0);
+  let s=`<rect x="${X(-z.half)}" y="${Y(z.top)}" width="${X(z.half)-X(-z.half)}" height="${Y(z.bot)-Y(z.top)}" fill="#24114A" stroke="#B8A8DA" stroke-width="2"/>`;
+  for(let i=1;i<3;i++){const gx=X(-z.half)+i*(X(z.half)-X(-z.half))/3,gy=Y(z.top)+i*(Y(z.bot)-Y(z.top))/3;s+=`<line x1="${gx}" y1="${Y(z.top)}" x2="${gx}" y2="${Y(z.bot)}" stroke="#3F1A70"/><line x1="${X(-z.half)}" y1="${gy}" x2="${X(z.half)}" y2="${gy}" stroke="#3F1A70"/>`}
+  const ph=17/24;s+=`<polygon points="${X(-ph)},${H-14} ${X(ph)},${H-14} ${X(ph)},${H-8} ${X(0)},${H-2} ${X(-ph)},${H-8}" fill="#F4F4F4"/>`;
+  hist.forEach((p,i)=>{const last=i===hist.length-1;s+=`<circle cx="${X(p.px)}" cy="${Y(p.pz)}" r="${last?r*1.15:r}" fill="${p.c}" opacity="${last?1:0.25+i*0.1}" ${last?'stroke="#fff" stroke-width="3"':''}/>`});
+  $('zone').innerHTML=s;
+  const call=$('call');
+  if(e&&e.px!=null&&e.pz!=null){const k=Math.abs(e.px)<=z.half+BALL_R&&e.pz>=z.bot-BALL_R&&e.pz<=z.top+BALL_R;call.textContent=k?'STRIKE':'BALL';call.className='call'+(k?' k':'')}
+}
+drawZone();
+
+/* ---------- video sources ---------- */
+const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.autoplay=true;
+let kit=null,camStream=null,pc=null,ipadState='waiting',peer=null,hosted=false,curCall=null,peerTries=0;
+function useIpadTrack(t){if(!t)return;ipadState='live';if(S.source==='ipad'||S.source==='demo'){S.source='ipad';save();D.reset();vid.srcObject=new MediaStream([t]);vid.play().catch(()=>{});syncButtons()}}
+function ipadTrack(){const x=pc||(curCall&&curCall.peerConnection);if(!x)return null;const r=x.getReceivers().find(r=>r.track&&r.track.kind==='video');return r?r.track:null}
+function hookVideo(){
+  const cb=()=>{if(S.source!=='demo'&&vid.videoWidth)D.capture(vid,vid.videoWidth,vid.videoHeight,performance.now());vid.requestVideoFrameCallback(cb)};
+  if('requestVideoFrameCallback' in vid)vid.requestVideoFrameCallback(cb);else vid._raf=true;
+}
+hookVideo();
+async function setSource(s){
+  S.source=s;save();D.reset();
+  if(camStream&&s!=='cam'){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+  if(s==='cam'){try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}},audio:false});vid.srcObject=camStream;vid.play().catch(()=>{})}catch(e){S.source='demo';flash(location.protocol==='file:'?'Allow the camera in the bar at the top of the browser, then click This computer again.':'The camera is blocked on this page. Download board.html, open the file in Chrome, and click This computer.')}}
+  if(s==='ipad'){const t=ipadTrack();if(t){vid.srcObject=new MediaStream([t]);vid.play().catch(()=>{})}else vid.srcObject=null}
+  if(s==='demo'){vid.srcObject=null}
+  syncButtons();
+}
+function syncButtons(){
+  for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',b.dataset.s===S.source);
+  $('bIpad').disabled=!(kit||hosted);
+  $('note').textContent=hosted?'Keys: ← → delay · L live inset · T test swing · F full screen. iPad link: '+camURL():kit?'Keys: ← → delay · L live inset · T test swing · F full screen. On the iPad open '+camURL()+' and tap Start.'
+    :'No server running: Demo and This computer work here (open the board as a downloaded file for the webcam). The iPad needs the cage-computer kit. Keys: ← → delay · L live · T test · F full screen.';
+}
+const camURL=()=>kit?`https://${(kit.ips&&kit.ips[0])||'<this computer>'}:${kit.https}/camera`:hosted?new URL('camera.html',location.href).href.split('#')[0]+'#'+S.code:'';
+let flashT=0,flashM='';const flash=m=>{flashM=m;flashT=performance.now()+4000};
+
+/* ---------- kit link: long-poll signalling + data relay ---------- */
+const send=(to,m)=>fetch('/kit/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({to,from:'board'},m))}).catch(()=>{});
+const iceDone=p=>new Promise(res=>{if(p.iceGatheringState==='complete')return res();const t=setTimeout(res,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);res()}})});
+async function onOffer(m){
+  try{if(pc)pc.close()}catch(e){}
+  pc=new RTCPeerConnection({iceServers:[]});ipadState='connecting';
+  pc.ontrack=ev=>{if(ev.track.kind==='video')useIpadTrack(ev.track)};
+  pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected')ipadState='live';else if(s==='failed'||s==='disconnected'||s==='closed')ipadState='lost'};
+  await pc.setRemoteDescription({type:'offer',sdp:m.sdp});await pc.setLocalDescription(await pc.createAnswer());await iceDone(pc);
+  send(m.from||'camera',{kind:'answer',sdp:pc.localDescription.sdp});
+}
+async function poll(){
+  for(;;){
+    try{const r=await fetch('/kit/recv?id=board',{cache:'no-store'});const a=await r.json();
+      for(const m of a){if(m.kind==='offer')onOffer(m).catch(e=>console.warn(e));else if(m.kind==='data'){const e=m.event||{};if(e.type)addEvent(e)}}
+    }catch(e){await new Promise(r=>setTimeout(r,2000))}
+  }
+}
+/* ---------- hosted link: PeerJS introduces the iPad, video goes device to device ---------- */
+const PO=()=>{try{return JSON.parse(localStorage.getItem('peerOpts')||'null')||{debug:0}}catch(e){return {debug:0}}};
+function startPeer(){
+  if(kit||!window.Peer||!window.RTCPeerConnection||peerTries>3&&!hosted)return;peerTries++;
+  if(!S.code){S.code=String(Math.floor(1000+Math.random()*9000));save()}
+  try{peer=new Peer('lsu-cage-board-'+S.code,PO())}catch(e){return}
+  peer.on('open',()=>{hosted=true;peerTries=0;if(S.source==='demo'){S.source='ipad';setSource('ipad')}else syncButtons()});
+  peer.on('call',call=>{try{curCall&&curCall!==call&&curCall.close()}catch(e){}curCall=call;ipadState='connecting';call.answer();
+    call.on('stream',st=>useIpadTrack(st.getVideoTracks()[0]));
+    call.on('close',()=>{if(curCall===call)ipadState='lost'});
+    const x=call.peerConnection;if(x)x.addEventListener('connectionstatechange',()=>{const c=x.connectionState;if(c==='connected')ipadState='live';else if(c==='failed'||c==='disconnected')ipadState='lost'})});
+  peer.on('connection',c=>c.on('data',d=>{(Array.isArray(d)?d:[d]).forEach(e=>{if(e&&e.type)addEvent(e)})}));
+  peer.on('disconnected',()=>setTimeout(()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}},2000));
+  peer.on('error',e=>{if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(e.type)){try{peer.destroy()}catch(x){}peer=null;setTimeout(startPeer,5000)}});
+}
+fetch('/kit/ping',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(j&&j.ok){kit=j;$('foot').textContent='HITTING LAB · CAGE DELAY';if(S.source==='ipad'||S.source==='demo')S.source='ipad';setSource(S.source);poll();send('camera',{kind:'hello'})}else{syncButtons();startPeer()}
+}).catch(()=>{syncButtons();startPeer()});
+
+/* ---------- main loop ---------- */
+const liveC=$('live').getContext('2d');
+function tick(){
+  const now=performance.now();
+  if(S.source==='demo'){demoStep(now);D.capture(demo.cv,1280,720,now)}
+  else if(vid._raf&&vid.videoWidth)D.capture(vid,vid.videoWidth,vid.videoHeight,now);
+  const ok=D.render(now);
+  const play=now-S.delay*1000;while(Q.length&&Q[0].t+S.sync<=play)apply(Q.shift());
+  while(Q.length&&Q[0].t<now-(MAXD+5)*1000)Q.shift();
+  // live inset
+  const srcEl=S.source==='demo'?demo.cv:(vid.videoWidth?vid:null);
+  $('live').style.display=$('liveL').style.display=S.live&&srcEl?'block':'none';
+  if(S.live&&srcEl)liveC.drawImage(srcEl,0,0,384,216);
+  // header + status
+  $('rep').textContent='REPLAY · '+S.delay.toFixed(1)+'s';
+  const st=S.source==='demo'?['DEMO FEED','#FDD023']:S.source==='cam'?['THIS COMPUTER · CAMERA',camStream?'#3CC846':'#777']:
+    ipadState==='live'?['iPAD · CONNECTED','#3CC846']:ipadState==='lost'?['iPAD · RECONNECTING','#E63C3C']:['iPAD · WAITING','#777'];
+  $('srcT').textContent=st[0];$('led').style.background=st[1];
+  // centre message
+  let h='';
+  if(now<flashT)h=`<div>${flashM}</div>`;
+  else if(S.source==='ipad'&&ipadState!=='live'){
+    if(hosted){let q='';try{const g=qrcode(0,'M');g.addData(camURL());g.make();q=`<div id="qr">${g.createSvgTag({cellSize:6,margin:2,scalable:true})}</div>`}catch(e){}
+      h=`<div>${ipadState==='lost'?'iPAD DROPPED — WAITING FOR IT TO RECONNECT':'WAITING FOR THE iPAD'}</div>${q}<small>Scan with the iPad camera, or open <code>${camURL()}</code> in Safari. Board code <code>${S.code}</code>.</small>`}
+    else h=`<div>WAITING FOR THE iPAD</div><small>On the iPad, open <code>${camURL()}</code> in Safari and tap Start.</small>`}
+  else if(!ok){const o=D.oldest(),got=o==null?0:Math.min(S.delay,(now-o)/1000);h=`<div>BUILDING ${S.delay.toFixed(1)}s DELAY</div><div id="prog"><i style="width:${got/S.delay*100}%"></i></div><small>${got.toFixed(1)} of ${S.delay.toFixed(1)} seconds buffered</small>`}
+  if(msg._h!==h){msg.innerHTML=h;msg._h=h}
+  if(!ok&&!D.shown){octx.fillStyle='#000';octx.fillRect(0,0,out.width,out.height)}
+  $('clock').textContent=new Date().toLocaleTimeString([],{hour12:false});
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------- controls ---------- */
+const dly=$('dly'),syn=$('syn'),hgt=$('hgt');
+const setDelay=v=>{S.delay=Math.max(0.5,Math.min(MAXD,Math.round(v*2)/2));dly.value=S.delay;$('dlyV').textContent=S.delay.toFixed(1)+' s';save()};
+const setSync=v=>{S.sync=+v;syn.value=S.sync;$('synV').textContent=(S.sync>0?'+':'')+S.sync+' ms';save()};
+setDelay(S.delay);setSync(S.sync);hgt.value=S.height;$('bLive').setAttribute('aria-pressed',S.live);
+dly.oninput=()=>setDelay(+dly.value);$('dm').onclick=()=>setDelay(S.delay-0.5);$('dp').onclick=()=>setDelay(S.delay+0.5);
+syn.oninput=()=>setSync(syn.value);
+hgt.onchange=()=>{S.height=+hgt.value||72;save();drawZone()};
+const toggleLive=()=>{S.live=!S.live;save();$('bLive').setAttribute('aria-pressed',S.live)};
+$('bLive').onclick=toggleLive;
+const test=()=>{const p=newPitch(),now=performance.now();addEvent({type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz},now);addEvent({type:'hit',ev:p.ev||rnd(80,104).toFixed(1),la:p.la??14,dist:p.dist??330,spray:p.sp??-8,contact:p.cp??4.5},now+5)};
+$('bTest').onclick=test;
+const fs=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen()).catch(()=>flash('Full screen isn’t allowed here — use the browser’s own full-screen.'))};
+$('bFs').onclick=fs;
+for(const b of document.querySelectorAll('.seg button'))b.onclick=()=>setSource(b.dataset.s);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight'||e.key==='ArrowUp'){setDelay(S.delay+0.5);e.preventDefault()}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){setDelay(S.delay-0.5);e.preventDefault()}
+  else if(e.key==='l'||e.key==='L')toggleLive();else if(e.key==='t'||e.key==='T')test();else if(e.key==='f'||e.key==='F')fs();
+  wake()});
+const ctl=$('ctl');let hideT;const wake=()=>{ctl.classList.remove('hide');clearTimeout(hideT);hideT=setTimeout(()=>{if(!ctl.matches(':hover,:focus-within'))ctl.classList.add('hide')},4000)};
+addEventListener('mousemove',wake);addEventListener('touchstart',wake);wake();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cage Camera</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:14px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(0deg,rgba(22,10,42,.95),rgba(22,10,42,.75));display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#st{flex:1 1 260px;display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.5px}
+#led{width:14px;height:14px;border-radius:50%;background:#777;flex:none}
+button,select{font:700 17px -apple-system,system-ui,sans-serif;min-height:48px;border-radius:10px;border:1px solid #5B2E9A;background:#2A1550;color:#fff;padding:0 16px}
+#code{font:800 20px -apple-system,system-ui,sans-serif;width:150px;min-height:48px;border-radius:10px;border:1px solid #5B2E9A;background:#0C0618;color:#FDD023;padding:0 12px;letter-spacing:3px}
+#go{background:#FDD023;color:#1A0B33;border:0;min-width:150px}
+#go.on{background:#E63C3C;color:#fff}
+#hint{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;text-align:center;font-weight:600;color:rgba(255,255,255,.8)}
+</style>
+</head>
+<body>
+<video id="v" playsinline autoplay muted></video>
+<div id="hint">Point the iPad at the hitter, then tap Start. Keep this page open and the iPad plugged in.</div>
+<div id="bar">
+  <input id="code" inputmode="numeric" maxlength="6" placeholder="Board code" aria-label="Board code" style="display:none">
+  <div id="st"><i id="led"></i><span id="stT">Ready</span></div>
+  <select id="cam" aria-label="Camera"><option value="">Back camera</option></select>
+  <select id="q" aria-label="Quality"><option value="1920x1080x60">1080p · 60</option><option value="1920x1080x30">1080p · 30</option><option value="1280x720x60" selected>720p · 60</option><option value="1280x720x30">720p · 30</option></select>
+  <button id="go">Start</button>
+</div>
+<script src="lib/peerjs.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let stream=null,pc=null,want=false,lock=null,retry=null,mode=null,peer=null,mc=null;
+const status=(t,c)=>{$('stT').textContent=t;$('led').style.background=c||'#777'};
+const send=(to,m)=>fetch('/kit/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({to,from:'camera'},m))}).catch(()=>{});
+const iceDone=p=>new Promise(res=>{if(p.iceGatheringState==='complete')return res();const t=setTimeout(res,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);res()}})});
+
+async function openCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const [w,h,f]=$('q').value.split('x').map(Number),id=$('cam').value;
+  const video={width:{ideal:w},height:{ideal:h},frameRate:{ideal:f}};
+  if(id)video.deviceId={exact:id};else video.facingMode='environment';
+  stream=await navigator.mediaDevices.getUserMedia({video,audio:false});
+  $('v').srcObject=stream;
+  const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  if(list.length&&$('cam').options.length<=1){$('cam').innerHTML='<option value="">Back camera</option>'+list.map(d=>`<option value="${d.deviceId}">${(d.label||'Camera').replace(/[<>&"]/g,'')}</option>`).join('')}
+}
+function call(){return mode==='peer'?callPeer():callKit()}
+async function callKit(){
+  clearTimeout(retry);if(!want||!stream)return;
+  try{if(pc)pc.close()}catch(e){}
+  pc=new RTCPeerConnection({iceServers:[]});
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  pc.onconnectionstatechange=()=>{const s=pc.connectionState;
+    if(s==='connected'){status('Live on the board','#3CC846');boost(pc)}
+    else if(s==='failed'||s==='disconnected'){status('Lost the board — retrying…','#E63C3C');retry=setTimeout(call,3000)}};
+  await pc.setLocalDescription(await pc.createOffer());await iceDone(pc);
+  send('board',{kind:'offer',sdp:pc.localDescription.sdp});status('Calling the board…','#FDD023');
+  retry=setTimeout(()=>{if(pc&&pc.connectionState!=='connected')call()},10000);
+}
+async function boost(x){try{for(const s of x.getSenders()){const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';await s.setParameters(p)}}catch(e){}}
+async function poll(){
+  for(;;){try{const a=await (await fetch('/kit/recv?id=camera',{cache:'no-store'})).json();
+    for(const m of a){if(m.kind==='answer'&&pc){try{await pc.setRemoteDescription({type:'answer',sdp:m.sdp})}catch(e){}}else if(m.kind==='hello'&&want)call()}
+  }catch(e){status('Can’t reach the cage computer','#E63C3C');await new Promise(r=>setTimeout(r,2000))}}
+}
+async function keepAwake(){try{if('wakeLock' in navigator&&want)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+$('go').onclick=async()=>{
+  if(want){want=false;clearTimeout(retry);try{pc&&pc.close()}catch(e){}pc=null;$('go').textContent='Start';$('go').classList.remove('on');status('Stopped');try{lock&&lock.release()}catch(e){}return}
+  try{await openCam()}catch(e){status('Camera blocked — allow camera access for this site in Safari','#E63C3C');return}
+  want=true;$('go').textContent='Stop';$('go').classList.add('on');$('hint').style.display='none';keepAwake();call();
+};
+const change=async()=>{if(!want)return;try{await openCam();call()}catch(e){status('That camera setting isn’t available','#E63C3C')}};
+$('cam').onchange=change;$('q').onchange=change;
+const PO=()=>{try{return JSON.parse(localStorage.getItem('peerOpts')||'null')||{debug:0}}catch(e){return {debug:0}}};
+function callPeer(){
+  if(!window.Peer){status('Couldn’t load the connection library — reload the page','#E63C3C');return}
+  clearTimeout(retry);if(!want||!stream)return;
+  const code=$('code').value.trim();if(!code){status('Type the board code shown on the TV','#E63C3C');return}
+  if(!peer||peer.destroyed){status('Connecting…','#FDD023');peer=new Peer(PO());
+    peer.on('open',()=>callPeer());
+    peer.on('error',e=>{if(e.type==='peer-unavailable')status('No board with code '+code+' — check the code. Retrying…','#E63C3C');else{status('Connection problem ('+e.type+'). Retrying…','#E63C3C');try{peer.destroy()}catch(x){}peer=null}retry=setTimeout(callPeer,4000)});
+    return}
+  if(!peer.open)return;
+  try{mc&&mc.close()}catch(e){}
+  const me=mc=peer.call('lsu-cage-board-'+code,stream);status('Calling the board…','#FDD023');
+  const x=me&&me.peerConnection;
+  if(x)x.addEventListener('connectionstatechange',()=>{if(mc!==me)return;const s=x.connectionState;
+    if(s==='connected'){clearTimeout(retry);status('Live on the board · code '+code,'#3CC846');boost(x)}
+    else if(s==='failed'||s==='disconnected'){status('Lost the board — retrying…','#E63C3C');retry=setTimeout(callPeer,3000)}});
+  if(me)me.on('close',()=>{if(mc===me&&want){status('Board closed — retrying…','#E63C3C');retry=setTimeout(callPeer,3000)}});
+  retry=setTimeout(()=>{if(!x||x.connectionState!=='connected')callPeer()},12000);
+}
+$('code').value=(location.hash||'').replace('#','');
+$('code').onchange=()=>{if(want)callPeer()};
+fetch('/kit/ping',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){mode='kit';poll()}else throw 0}).catch(()=>{mode='peer';$('code').style.display='';
+  if(!window.isSecureContext)status('Open this page with https:// so Safari allows the camera','#E63C3C');else status($('code').value?'Ready · board code '+$('code').value:'Type the board code shown on the TV')});
+}
+</script>
+</body>
+</html>
