@@ -294,11 +294,11 @@
 
   <h3>Camera</h3>
   <label>Video from
-    <select id="sCamMode"><option value="ipad">iPad or iPhone over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="axis">Camera address (below)</option></select>
+    <select id="sCamMode"><option value="ipad">iPad or iPhone over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="window">A window or tab on this computer (e.g. Zoom / Teams screen share, OnForm)</option><option value="axis">Camera address (below)</option></select>
   </label>
   <label id="camDevRow">Camera plugged in <select id="sCamDev"></select></label>
   <div class="status" id="ipadStatus"></div>
-  <div class="btns"><button id="newCode" type="button">New pairing code</button></div>
+  <div class="btns"><button id="newCode" type="button">New pairing code</button><button id="pickWin" type="button" class="primary">Pick the window / tab</button></div>
   <label>Camera address <input type="text" id="sCam"></label>
   <div class="btns"><button id="vSave" type="button">Save this address as an angle</button><button id="vRemove" type="button">Remove this angle</button></div>
   <div class="note">Angles show in the dropdown above the camera address on the video's toolbar.</div>
@@ -833,11 +833,21 @@
             devStream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ width: { ideal: w }, height: { ideal: h } }, S.camDev ? { deviceId: { exact: S.camDev } } : {}), audio: false });
             vid.srcObject = devStream; vid.play().catch(() => {}); listDevices();
           } catch (e) { $('camMsg').textContent = 'Camera blocked or not found — pick another in Settings'; }
+        } else if (S.camMode === 'window') {
+          if (!devStream || !devStream.active) { stopDev(); vid.srcObject = null; $('camMsg').hidden = false; $('camMsg').textContent = 'Press S → Camera → Pick the window / tab (or click here)'; }
         } else { stopDev(); vid.srcObject = ipad.stream(); if (vid.srcObject) vid.play().catch(() => {}); }
       }
       sampler = setInterval(sample, 1000 / S.fps);
     }
     function setStream(st) { if (S.camMode !== 'ipad') return; clear(); vid.srcObject = st; vid.play().catch(() => {}); }
+    async function pickWindow() {   // must run from a click
+      try {
+        const st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+        stopDev(); devStream = st; S.camMode = 'window'; save(); clear(); vid.srcObject = st; vid.play().catch(() => {});
+        st.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (devStream === st) { devStream = null; connect(); } }));
+        return true;
+      } catch (e) { return false; }
+    }
     function sample() {
       const e = src(), [w] = size(e);
       if (!live() || !S.delay || busy || !w) return;
@@ -875,13 +885,13 @@
         try { ctx.drawImage(pic, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch {}
       }
       tag.hidden = false; tag.textContent = S.delay > 0 ? `DELAYED ${S.delay}s` : 'LIVE';
-      const [sw, sh] = size(src()), name = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera' : 'Connected';
+      const [sw, sh] = size(src()), name = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera' : S.camMode === 'window' ? 'Window' : 'Connected';
       $('vState').textContent = `${name} · ${sw}×${sh}`;
       $('camStatus').innerHTML = `<b>${name}</b> · ${sw}×${sh}${S.delay ? ` · ~${Math.round(frames.length * sw * sh * 4 / 1048576)} MB buffered` : ''}`;
       requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
-    return { connect, clear, setStream };
+    return { connect, clear, setStream, pickWindow };
   })();
 
   // ---------------- iPad camera over Wi-Fi (PeerJS: the iPad calls this board by its code) ----------------
@@ -1387,10 +1397,10 @@
   function fillAngles() {
     const list = $('vAngleList'); list.innerHTML = '';
     const cur = S.camMode === 'axis' ? S.cams.findIndex(c => normUrl(c.url) === normUrl(S.cam)) : -1;
-    [['ipad', 'iPad / iPhone', 'scan the QR code'], ['device', 'Camera plugged in', 'USB / capture']].forEach(([m, name, sub]) => {
+    [['ipad', 'iPad / iPhone', 'scan the QR code'], ['device', 'Camera plugged in', 'USB / capture'], ['window', 'Window or tab', 'Zoom / Teams / OnForm']].forEach(([m, name, sub]) => {
       const b = document.createElement('button'); b.type = 'button'; if (S.camMode === m) b.className = 'on';
       b.textContent = name; const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm);
-      b.onclick = () => { $('vAngleList').hidden = true; S.camMode = m; save(); $('sCamMode').value = m; showCamRows(); syncCamBar(); cam.connect(); };
+      b.onclick = async () => { $('vAngleList').hidden = true; if (m === 'window') { if (await cam.pickWindow()) { $('sCamMode').value = 'window'; showCamRows(); syncCamBar(); } return; } S.camMode = m; save(); $('sCamMode').value = m; showCamRows(); syncCamBar(); cam.connect(); };
       list.appendChild(b);
     });
     S.cams.forEach((c, i) => {
@@ -1400,7 +1410,7 @@
       b.onclick = () => { $('vAngleList').hidden = true; S.cam = c.url; S.camMode = 'axis'; save(); $('sCamMode').value = 'axis'; showCamRows(); syncCamBar(); cam.connect(); };
       list.appendChild(b);
     });
-    $('vAngleName').textContent = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera plugged in' : cur >= 0 ? S.cams[cur].name : 'Typed address';
+    $('vAngleName').textContent = S.camMode === 'window' ? 'Window or tab' : S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera plugged in' : cur >= 0 ? S.cams[cur].name : 'Typed address';
     $('vRemove').disabled = cur < 0;
   }
   function syncCamBar() {
@@ -1457,11 +1467,13 @@
   $('sTypeSrc').addEventListener('change', e => { S.typeSource = e.target.value; save(); });
 
   // video source + TrackMan screen controls
-  const showCamRows = () => { $('camDevRow').hidden = S.camMode !== 'device'; $('newCode').hidden = S.camMode !== 'ipad'; ipad.status(); };
+  const showCamRows = () => { $('camDevRow').hidden = S.camMode !== 'device'; $('newCode').hidden = S.camMode !== 'ipad'; $('pickWin').hidden = S.camMode !== 'window'; ipad.status(); };
   $('sCamMode').value = S.camMode; showCamRows();
-  $('sCamMode').addEventListener('change', e => { S.camMode = e.target.value; save(); showCamRows(); syncCamBar(); cam.connect(); });
+  $('sCamMode').addEventListener('change', async e => { S.camMode = e.target.value; save(); showCamRows(); syncCamBar(); if (S.camMode === 'window') { if (!(await cam.pickWindow())) cam.connect(); } else cam.connect(); });
   $('sCamDev').addEventListener('change', e => { S.camDev = e.target.value; save(); if (S.camMode === 'device') cam.connect(); });
   $('newCode').onclick = () => ipad.newCode();
+  $('pickWin').onclick = async () => { if (await cam.pickWindow()) { syncCamBar(); } };
+  $('camMsg').addEventListener('click', async () => { if (S.camMode === 'window' && await cam.pickWindow()) syncCamBar(); });
   $('sTrDev').addEventListener('change', e => { S.trDev = e.target.value; save(); });
   $('trUse').onclick = () => { S.trDev = $('sTrDev').value; S.source = 'screen'; save(); $('sSource').value = 'screen'; applySource(); };
   $('trShare').onclick = () => screenSrc.share();
