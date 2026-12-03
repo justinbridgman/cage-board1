@@ -294,7 +294,7 @@
 
   <h3>Camera</h3>
   <label>Video from
-    <select id="sCamMode"><option value="ipad">iPad over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="axis">LSU camera address (below)</option></select>
+    <select id="sCamMode"><option value="ipad">iPad over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="axis">Camera address (below)</option></select>
   </label>
   <label id="camDevRow">Camera plugged in <select id="sCamDev"></select></label>
   <div class="status" id="ipadStatus"></div>
@@ -377,7 +377,7 @@
   const S = Object.assign({
     title: 'LSU *Baseball*', sub: 'Alex Box Stadium',
     stats: ['speed', 'effVelo', 'spin', 'ivb', 'hb', 'type', 'exitVelo', 'launch', 'dist', 'hitSpin'],
-    col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [{ name: 'Center Field', url: 'http://ath-ab-cam-center.lsu.edu' }, { name: '1st Base', url: 'http://ath-ab-cam-1st-1.lsu.edu' }, { name: '3rd Base', url: 'http://ath-ab-cam-3rd-1.lsu.edu' }], cam: 'http://ath-ab-cam-center.lsu.edu', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
+    col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [], cam: '', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
     camMode: 'ipad', camDev: '', code: '', trDev: '', source: 'demo', feed: 'ws://130.39.196.107/databroadcaster/broadcasthub', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
   }, store.get('settings', {}));
   if (S.zoneN !== 'hitter') S.zoneN = '1';
@@ -388,16 +388,17 @@
   }
   if (!store.get('syncOff', false)) { S.sync = false; store.set('syncOff', true); }   // metrics + strike zone show instantly (user, 2026-11-22)
   if (!store.get('delayDefault25', false)) { if (S.delay === 10) S.delay = 2.5; store.set('delayDefault25', true); }
-  if (!Array.isArray(S.cams) || !S.cams.length) S.cams = [{ name: 'Center Field', url: 'http://ath-ab-cam-center.lsu.edu' }, { name: '1st Base', url: 'http://ath-ab-cam-1st-1.lsu.edu' }, { name: '3rd Base', url: 'http://ath-ab-cam-3rd-1.lsu.edu' }];
+  if (!Array.isArray(S.cams)) S.cams = [];
   const normUrl = u => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
   // The built-in LSU cameras are always in the list, in this order, unless the user removed one on purpose
   // (an older copy of the board can save a shorter list over the top, so this runs every time, not once).
-  const BUILTIN_CAMS = [{ name: 'Center Field', url: 'http://ath-ab-cam-center.lsu.edu' }, { name: '1st Base', url: 'http://ath-ab-cam-1st-1.lsu.edu' }, { name: '3rd Base', url: 'http://ath-ab-cam-3rd-1.lsu.edu' }];
+  const BUILTIN_CAMS = [];   // cage board: no stadium cameras
   const removedCams = Array.isArray(S.camsRemoved) ? S.camsRemoved : (S.camsRemoved = []);
   BUILTIN_CAMS.forEach((c, i) => {
     if (S.cams.some(x => normUrl(x.url) === normUrl(c.url)) || removedCams.includes(normUrl(c.url))) return;
     S.cams.splice(Math.min(i, S.cams.length), 0, { ...c });
   });
+  S.cams = S.cams.filter(c => !/ath-ab-cam/i.test(c.url)); if (/ath-ab-cam/i.test(S.cam || '')) { S.cam = ''; if (S.camMode === 'axis') S.camMode = 'ipad'; }
   if (S.cam && !S.cams.some(c => normUrl(c.url) === normUrl(S.cam))) S.cams.push({ name: 'Saved camera', url: S.cam });
   if (!store.get('chalk2', false)) { if (S.chalkIn === 3) S.chalkIn = 2; store.set('chalk2', true); }
   if (!store.get('hotGold', false)) { if (S.hotLook === 'fire') S.hotLook = 'gold'; store.set('hotGold', true); }
@@ -816,6 +817,7 @@
     function stopDev() { if (devStream) devStream.getTracks().forEach(t => t.stop()); devStream = null; }
     async function connect() {
       connected = false; clear(); clearTimeout(retryT); clearInterval(sampler);
+      if (S.camMode === 'axis' && !S.cam) { stopDev(); vid.srcObject = null; img.removeAttribute('src'); $('camMsg').hidden = false; $('camMsg').textContent = 'Type a camera address on the video toolbar, or pick iPad camera'; return; }
       if (S.camMode === 'axis') {
         stopDev(); vid.srcObject = null;
         $('camMsg').hidden = false; $('camMsg').textContent = 'Connecting to camera…';
@@ -1422,7 +1424,7 @@
   $('vSave').onclick = () => {
     const url = camBase($('sCam').value || $('vCam').value); if (!url) return;
     const at = S.cams.findIndex(c => normUrl(c.url) === normUrl(url));
-    const guess = at >= 0 ? S.cams[at].name : (url.replace(/^https?:\/\//, '').split('.')[0].replace(/^ath-ab-cam-?/, '') || 'New angle');
+    const guess = at >= 0 ? S.cams[at].name : (url.replace(/^https?:\/\//, '').split('.')[0] || 'New angle');
     const name = (prompt('Name for this camera angle:', guess) || '').trim(); if (!name) return;
     if (at >= 0) S.cams[at].name = name; else S.cams.push({ name, url });
     S.camsRemoved = S.camsRemoved.filter(u => u !== normUrl(url));
@@ -1430,10 +1432,9 @@
   };
   $('vRemove').onclick = () => {
     const i = S.cams.findIndex(c => normUrl(c.url) === normUrl(S.cam)); if (i < 0) return;
-    if (S.cams.length === 1) return;   // keep at least one angle
     const gone = S.cams.splice(i, 1)[0];
     if (gone && !S.camsRemoved.includes(normUrl(gone.url))) S.camsRemoved.push(normUrl(gone.url));   // removed on purpose: don't bring it back
-    if (gone && normUrl(gone.url) === normUrl(S.cam)) { S.cam = S.cams[0].url; save(); syncCamBar(); cam.connect(); return; }   // was showing it: switch to the first angle
+    if (gone && normUrl(gone.url) === normUrl(S.cam)) { if (S.cams.length) S.cam = S.cams[0].url; else { S.cam = ''; S.camMode = 'ipad'; $('sCamMode').value = 'ipad'; showCamRows(); } save(); syncCamBar(); cam.connect(); return; }   // was showing it: switch to the first angle
     save(); syncCamBar();
   };
   $('vCam').addEventListener('keydown', e => { if (e.key === 'Enter') connectTo(); });
