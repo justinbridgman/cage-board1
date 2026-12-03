@@ -83,13 +83,13 @@ output{font-variant-numeric:tabular-nums;min-width:52px;font-weight:800;color:va
   <section id="mid"><canvas id="out" width="1280" height="720"></canvas></section>
   <canvas id="live" width="384" height="216"></canvas><div id="liveL">LIVE</div>
   <div id="msg"></div>
-  <div id="hdr"><span class="pill"><i class="rec"></i><span id="rep">REPLAY · 2.5s</span></span><span class="pill" id="src"><i id="led"></i><span id="srcT">NO CAMERA</span></span></div>
+  <div id="hdr"><span class="pill"><i class="rec"></i><span id="rep">REPLAY · 2.5s</span></span><span style="display:flex;gap:12px"><span class="pill" id="tmP" style="display:none"><i id="tmLed" class="rec" style="background:#777"></i><span id="tmT">TRACKMAN</span></span><span class="pill" id="src"><i id="led"></i><span id="srcT">NO CAMERA</span></span></span></div>
 
   <div class="panel pl">
     <div class="ph"><span class="k" id="pn">PITCH</span><span class="pty"><i class="dot" id="pdot"></i><span id="pt" class="fit">––</span></span></div>
     <div class="big" id="pvB"><b id="pv" class="gold">––</b><i>MPH</i></div>
     <div class="cells c2" id="pCells" style="display:none">
-      <div><span>EFF. VELO</span><b id="pEff">––</b></div><div><span>SPIN · RPM</span><b id="pSpin">––</b></div>
+      <div><span id="pEffL">EFF. VELO</span><b id="pEff">––</b></div><div><span>SPIN · RPM</span><b id="pSpin">––</b></div>
       <div><span>IVB · IN</span><b id="pIvb">––</b></div><div><span>HB · IN</span><b id="pHb">––</b></div>
     </div>
   </div>
@@ -103,8 +103,8 @@ output{font-variant-numeric:tabular-nums;min-width:52px;font-weight:800;color:va
   <div class="card cl"><svg id="zone" viewBox="0 0 140 166"></svg>
     <div class="ct"><span>LOCATION</span><b id="call">––</b><em id="zsub">2027 ABS</em></div></div>
 
-  <div class="card cr"><svg style="flex:none" width="104" height="130" viewBox="0 0 96 120"><line x1="0" y1="62" x2="96" y2="62" stroke="#FDD023" stroke-width="2"/><polygon points="13,64 83,64 83,93 48,118 13,93" fill="#F4F4F4"/><circle id="cpd" cx="48" cy="40" r="9" fill="#D7281C" stroke="#fff" stroke-width="2" opacity="0"/></svg>
-    <div class="ct"><span>CONTACT</span><b id="cp" class="fit">––</b><em id="sess">0 swings</em></div></div>
+  <div class="card cr"><svg id="cpSvg" style="flex:none" width="104" height="130" viewBox="0 0 96 120"><line x1="0" y1="62" x2="96" y2="62" stroke="#FDD023" stroke-width="2"/><polygon points="13,64 83,64 83,93 48,118 13,93" fill="#F4F4F4"/><circle id="cpd" cx="48" cy="40" r="9" fill="#D7281C" stroke="#fff" stroke-width="2" opacity="0"/></svg>
+    <div class="ct"><span id="cpL">CONTACT</span><b id="cp" class="fit">––</b><em id="sess">0 swings</em></div></div>
 
   <footer><span class="fl">ALEX BOX STADIUM · HITTING LAB</span><img src="powerhouse.png" alt="The Powerhouse"><span class="fr" id="clock">––</span></footer>
 </div>
@@ -113,10 +113,13 @@ output{font-variant-numeric:tabular-nums;min-width:52px;font-weight:800;color:va
   <div class="g"><label>Video</label><div class="seg" role="group" aria-label="Video source">
     <button id="bIpad" data-s="ipad">iPad</button><button id="bCam" data-s="cam">This computer</button><button id="bDemo" data-s="demo">Demo</button></div></div>
   <div class="g"><label for="dly">Delay</label><button class="btn" id="dm" aria-label="Less delay">−</button><input type="range" id="dly" min="0.5" max="10" step="0.5"><button class="btn" id="dp" aria-label="More delay">+</button><output id="dlyV">2.5 s</output></div>
-  <div class="g"><label for="syn">Data sync</label><input type="range" id="syn" min="-500" max="500" step="10"><output id="synV">0 ms</output></div>
+  <div class="g"><label>Data</label><div class="seg" role="group" aria-label="Data timing"><button id="dmLive" data-m="live">Live</button><button id="dmSync" data-m="sync">Sync to video</button></div><label for="syn">Offset</label><input type="range" id="syn" min="-500" max="500" step="10"><output id="synV">0 ms</output></div>
   <div class="g"><label for="zm2">View zoom</label><input type="range" id="zm2" min="1" max="4" step="0.1"><output id="zmV">1.0×</output><button class="btn" id="bFlip" aria-pressed="false">Mirror</button><button class="btn" id="bView">Reset view</button></div>
   <div class="g"><label for="hgt">Hitter height (in)</label><input type="number" id="hgt" min="60" max="82" step="1"></div>
   <div class="g"><label for="psz" style="color:#B8A8DA;font-weight:700">Panel size</label><input type="range" id="psz" min="0.5" max="1" step="0.05"><output id="pszV">75%</output><button class="btn" id="bPan" aria-pressed="true">Data panels</button><button class="btn" id="bLive" aria-pressed="false">Live inset</button><button class="btn" id="bTest">Test swing</button><button class="btn" id="bFs">Full screen</button></div>
+  <div class="g"><label for="relay">TrackMan relay</label><input id="relay" type="url" placeholder="https://lsu-cage-relay….workers.dev" style="width:300px;font:600 15px Inter,sans-serif;background:#0C0618;color:#fff;border:1px solid #5B2E9A;border-radius:8px;min-height:44px;padding:0 10px"><button class="btn" id="bRelay">Connect</button>
+    <label for="units">Units</label><select id="units" style="font:600 15px Inter,sans-serif;background:#0C0618;color:#fff;border:1px solid #5B2E9A;border-radius:8px;min-height:44px;padding:0 8px"><option value="auto">Auto</option><option value="imperial">Imperial</option><option value="metric">Metric</option></select>
+    <button class="btn" id="bSide" aria-pressed="false">Flip location</button></div>
   <div class="note" id="note">Keys: ← → delay · + − zoom · drag or scroll the video to pan and zoom · M mirror · 0 reset · P panels · L live inset · T test swing · F full screen. Controls hide after a few seconds; move the mouse to bring them back.</div>
 </div>
 
@@ -128,7 +131,7 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'),out=$('out'),octx=out.getContext('2d'),msg=$('msg');
 
 /* ---------- settings ---------- */
-const S={delay:2.5,sync:0,height:72,live:false,source:'demo',zoom:1,px:0,py:0,flip:false,panels:true,psize:0.75};
+const S={delay:2.5,sync:0,height:72,live:false,source:'demo',zoom:1,px:0,py:0,flip:false,panels:true,psize:0.75,relay:'',units:'auto',sideFlip:false,dataMode:'live'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('cageBoard')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('cageBoard',JSON.stringify(S))}catch(e){}};
 const MAXD=10;
@@ -234,9 +237,9 @@ function demoStep(now){
   const P=4200,t=now-demo.t0,n=Math.floor(t/P),ph=t-n*P,rel=1400;
   if(n!==demo.n){demo.n=n;demo.cur=newPitch();demo.sent=false}
   const p=demo.cur,cross=rel+p.flight,c=demo.ctx,W=1280,H=720;
-  if(!demo.sent&&ph>=cross){demo.sent=true;const at=demo.t0+n*P+cross;
-    addEvent({type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz,eff:p.eff,spin:p.spin,ivb:p.ivb,hb:p.hb},at);
-    if(p.hit)addEvent({type:'hit',ev:p.ev,la:p.la,dist:p.dist,spray:p.sp,contact:p.cp},at+5)}
+  if(!demo.sent&&ph>=cross&&!(typeof tmState!=='undefined'&&tmState==='live'&&(demo.sent=true))){demo.sent=true;const at=demo.t0+n*P+cross;
+    addEvent({demo:true,type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz,eff:p.eff,spin:p.spin,ivb:p.ivb,hb:p.hb},at);
+    if(p.hit)addEvent({demo:true,type:'hit',ev:p.ev,la:p.la,dist:p.dist,spray:p.sp,contact:p.cp},at+5)}
   // scene
   const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0f1a12');g.addColorStop(1,'#1d2b1c');c.fillStyle=g;c.fillRect(0,0,W,H);
   c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=1;c.beginPath();for(let x=-H;x<W;x+=34){c.moveTo(x,0);c.lineTo(x+H,H);c.moveTo(x+H,0);c.lineTo(x,H)}c.stroke();
@@ -264,15 +267,16 @@ function demoStep(now){
 
 /* ---------- data events, held until the delayed video reaches them ---------- */
 const Q=[],hist=[],sess={n:0,sum:0,max:0};let pitchN=0;
-function addEvent(e,at){e.t=at??performance.now();Q.push(e);Q.sort((a,b)=>a.t-b.t)}
+function addEvent(e,at){if(S.dataMode==='live'&&!e.demo){setTimeout(()=>apply(e),Math.max(0,S.sync));return}e.t=at??performance.now();Q.push(e);Q.sort((a,b)=>a.t-b.t)}
 const fmt=(v,d=1)=>v==null||isNaN(v)?'––':(+v).toFixed(d);
 const fitT=(el,max)=>{let s=max;el.style.fontSize=s+"px";while(el.scrollWidth>el.clientWidth+1&&s>20){s-=4;el.style.fontSize=s+"px"}};
 const pop=el=>{el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')};
 function apply(e){
   if(e.type==='pitch'){
     $('pv').textContent=fmt(e.velo);fitT($('pv'),120);pitchN++;$('pn').textContent='PITCH '+pitchN;pop($('pvB'));
-    $('pt').textContent=(e.ptype||'––').toUpperCase();$('pdot').style.background=pcol(e.ptype);$('pt').style.color=pcol(e.ptype);fitT($('pt'),26);
-    const ex=[['pEff',e.eff,1],['pSpin',e.spin,0],['pIvb',e.ivb,1],['pHb',e.hb,1]];ex.forEach(([id,v,d])=>$(id).textContent=v==null?'––':fmt(v,d));$('pCells').style.display=ex.some(x=>x[1]!=null)?'':'none';
+    $('pt').textContent=(e.ptype||(e.src==='tm'?'TRACKMAN':'––')).toUpperCase();$('pdot').style.background=pcol(e.ptype);$('pt').style.color=pcol(e.ptype);fitT($('pt'),26);
+    const useExt=e.eff==null&&e.ext!=null;$('pEffL').textContent=useExt?'EXTENSION · FT':'EFF. VELO';
+    const ex=[['pEff',useExt?e.ext:e.eff,1],['pSpin',e.spin,0],['pIvb',e.ivb,1],['pHb',e.hb,1]];ex.forEach(([id,v,d])=>$(id).textContent=v==null?'––':fmt(v,d));$('pCells').style.display=ex.some(x=>x[1]!=null)?'':'none';
     if(e.px!=null&&e.pz!=null){hist.push({px:+e.px,pz:+e.pz,c:pcol(e.ptype)});if(hist.length>6)hist.shift()}
     drawZone(e);
   }else if(e.type==='hit'){
@@ -281,7 +285,8 @@ function apply(e){
     $('dist').textContent=e.dist!=null?Math.round(e.dist):'––';
     $('la').textContent=e.la!=null?Math.round(e.la)+'°':'––';
     $('sp').textContent=e.spray!=null?Math.abs(Math.round(e.spray))+'° '+(e.spray<0?'L':e.spray>0?'R':''):'––';
-    const cp=e.contact;$('cp').textContent=cp!=null?(cp>=0?'+':'')+fmt(cp)+'" '+(cp>=0?'FRONT':'DEEP'):'––';fitT($('cp'),32);
+    const cp=e.contact,hs=cp==null&&e.hspin!=null;$('cpL').textContent=hs?'HIT SPIN':'CONTACT';$('cpSvg').style.display=hs?'none':'';
+    if(hs){$('cp').textContent=Math.round(e.hspin)+' RPM';fitT($('cp'),32)}else $('cp').textContent=cp!=null?(cp>=0?'+':'')+fmt(cp)+'" '+(cp>=0?'FRONT':'DEEP'):'––';fitT($('cp'),32);
     const dot=$('cpd');if(cp!=null){dot.setAttribute('cy',Math.max(10,Math.min(110,62-cp*2.6)));dot.setAttribute('opacity',1)}
     if(e.ev!=null){sess.n++;sess.sum+=+e.ev;sess.max=Math.max(sess.max,+e.ev);$('sess').textContent=sess.n+' swings · avg '+fmt(sess.sum/sess.n)+' · max '+fmt(sess.max)}
   }
@@ -365,6 +370,39 @@ fetch('/kit/ping',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
   if(j&&j.ok){kit=j;if(S.source==='ipad'||S.source==='demo')S.source='ipad';setSource(S.source);poll();send('camera',{kind:'hello'})}else{syncButtons();startPeer()}
 }).catch(()=>{syncButtons();startPeer()});
 
+/* ---------- TrackMan B1 live feed via the relay ---------- */
+let tmWs=null,tmState='off',tmLat=null,tmRetry=0,tmMetric=null;
+function tmConnect(){
+  try{tmWs&&tmWs.close()}catch(e){}tmWs=null;tmLat=null;
+  if(!S.relay){tmState='off';return}
+  let u;try{u=new URL(S.relay)}catch(e){tmState='bad';return}
+  u.protocol=u.protocol==='http:'?'ws:':'wss:';u.pathname=u.pathname.replace(/\/+$/,'')+'/live';u.search='';u.hash='';
+  tmState='connecting';let ws;try{ws=new WebSocket(u.href)}catch(e){tmState='bad';return}tmWs=ws;
+  ws.onopen=()=>{if(tmWs===ws){tmState='live';tmRetry=0}};
+  ws.onmessage=ev=>{if(tmWs!==ws||ev.data==='pong')return;let m;try{m=JSON.parse(ev.data)}catch(e){return}if(m.kind==='tm')onTM(m)};
+  ws.onclose=()=>{if(tmWs!==ws)return;tmState='lost';setTimeout(()=>{if(tmWs===ws)tmConnect()},Math.min(15000,1000*2**(tmRetry++)))};
+}
+setInterval(()=>{if(tmWs&&tmWs.readyState===1)tmWs.send('ping')},25000);
+const num=v=>v==null||v===''||isNaN(+v)?null:+v;
+function onTM(m){
+  const x=m.msg||{};if(m.feed==='session'||!x.Kind)return;
+  const P=x.Pitch||{},H=x.Hit||{},rel=P.Release||{},loc=P.Location||{},mov=P.Movement||{},la=H.Launch||{},land=H.LandingFlat||{};
+  const spd=num(x.Kind==='Pitch'?rel.Speed:la.Speed);
+  let metric=S.units==='metric'?true:S.units==='imperial'?false:tmMetric;
+  if(metric==null&&spd!=null&&x.Kind==='Pitch'){tmMetric=metric=spd<60}
+  if(metric==null)metric=spd!=null&&spd<45;
+  const mph=v=>v==null?null:metric?v*2.23694:v,ft=v=>v==null?null:metric?v*3.28084:v,inch=v=>v==null?null:metric?v/2.54:v;
+  // when it happened: pitch = track start + flight time to the plate; hit = track start
+  let at=Date.parse(x.TrackStartTime||x.Time);if(!isNaN(at)&&x.Kind==='Pitch'&&num(loc.Time)!=null)at+=num(loc.Time)*1000;
+  const arrive=Date.now();if(!isNaN(at)){const l=arrive-at;if(l>-5000&&l<30000)tmLat=tmLat==null?l:tmLat*0.7+l*0.3}else at=arrive;
+  const tPerf=performance.now()-(arrive-at);
+  if(x.Kind==='Pitch'){const side=num(loc.Side);
+    addEvent({src:'tm',type:'pitch',velo:mph(num(rel.Speed)),spin:num(rel.SpinRate),ext:ft(num(rel.Extension)),ivb:inch(num(mov.InducedVertical)),hb:inch(num(mov.Horizontal)),
+      px:side==null?null:ft(side)*(S.sideFlip?1:-1),pz:ft(num(loc.Height))},tPerf)}
+  else if(x.Kind==='Hit'){
+    addEvent({src:'tm',type:'hit',ev:mph(num(la.Speed)),la:num(la.VerticalAngle),spray:num(la.HorizontalAngle),dist:ft(num(land.Distance)),hspin:num(la.SpinRate)},tPerf)}
+}
+
 /* ---------- main loop ---------- */
 const liveC=$('live').getContext('2d');
 function tick(){
@@ -383,6 +421,9 @@ function tick(){
   const st=S.source==='demo'?['DEMO FEED','#FDD023']:S.source==='cam'?['THIS COMPUTER · CAMERA',camStream?'#3CC846':'#777']:
     ipadState==='live'?['iPAD · CONNECTED','#3CC846']:ipadState==='lost'?['iPAD · RECONNECTING','#E63C3C']:['iPAD · WAITING','#777'];
   $('srcT').textContent=st[0];$('led').style.background=st[1];
+  if(tmState==='off')$('tmP').style.display='none';else{$('tmP').style.display='';const lat=tmLat==null?'':' · '+(tmLat/1000).toFixed(1)+'s';
+    const t=tmState==='live'?['TRACKMAN · LIVE'+lat,'#3CC846']:tmState==='connecting'?['TRACKMAN · CONNECTING','#FDD023']:tmState==='bad'?['TRACKMAN · CHECK RELAY ADDRESS','#E63C3C']:['TRACKMAN · RECONNECTING','#E63C3C'];
+    $('tmT').textContent=t[0];$('tmLed').style.background=t[1]}
   // centre message
   let h='';
   if(now<flashT)h=`<div>${flashM}</div>`;
@@ -421,6 +462,14 @@ mid.addEventListener('wheel',e=>{e.preventDefault();setView(S.zoom*(e.deltaY<0?1
 mid.style.cursor='grab';
 const setPsize=v=>{S.psize=Math.max(.5,Math.min(1,+v));$('stage').style.setProperty('--k',S.psize);$('psz').value=S.psize;$('pszV').textContent=Math.round(S.psize*100)+'%';save()};setPsize(S.psize||.75);$('psz').oninput=()=>setPsize($('psz').value);
 const setPanels=v=>{S.panels=v;save();document.body.classList.toggle('nopanels',!v);$('bPan').setAttribute('aria-pressed',v)};setPanels(S.panels!==false);$('bPan').onclick=()=>setPanels(!S.panels);
+const setMode=m=>{S.dataMode=m;save();$('dmLive').setAttribute('aria-pressed',m==='live');$('dmSync').setAttribute('aria-pressed',m==='sync')};
+setMode(S.dataMode==='sync'?'sync':'live');$('dmLive').onclick=()=>setMode('live');$('dmSync').onclick=()=>setMode('sync');
+$('relay').value=S.relay||'';$('units').value=S.units||'auto';$('bSide').setAttribute('aria-pressed',!!S.sideFlip);
+$('bRelay').onclick=()=>{S.relay=$('relay').value.trim();save();tmMetric=null;tmConnect()};
+$('relay').addEventListener('keydown',e=>{if(e.key==='Enter')$('bRelay').click()});
+$('units').onchange=()=>{S.units=$('units').value;tmMetric=null;save()};
+$('bSide').onclick=()=>{S.sideFlip=!S.sideFlip;save();$('bSide').setAttribute('aria-pressed',S.sideFlip)};
+tmConnect();
 const toggleLive=()=>{S.live=!S.live;save();$('bLive').setAttribute('aria-pressed',S.live)};
 $('bLive').onclick=toggleLive;
 const test=()=>{const p=newPitch(),now=performance.now();addEvent({type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz,eff:p.eff,spin:p.spin,ivb:p.ivb,hb:p.hb},now);addEvent({type:'hit',ev:p.ev||rnd(80,104).toFixed(1),la:p.la??14,dist:p.dist??330,spray:p.sp??-8,contact:p.cp??4.5},now+5)};
@@ -428,7 +477,7 @@ $('bTest').onclick=test;
 const fs=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen()).catch(()=>flash('Full screen isn’t allowed here — use the browser’s own full-screen.'))};
 $('bFs').onclick=fs;
 for(const b of document.querySelectorAll('.seg button'))b.onclick=()=>setSource(b.dataset.s);
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
   if(e.key==='ArrowRight'||e.key==='ArrowUp'){setDelay(S.delay+0.5);e.preventDefault()}
   else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){setDelay(S.delay-0.5);e.preventDefault()}
   else if(e.key==='+'||e.key==='=')setView(S.zoom+0.2,S.px,S.py);else if(e.key==='-'||e.key==='_')setView(S.zoom-0.2,S.px,S.py);else if(e.key==='0')setView(1,0,0);else if(e.key==='m'||e.key==='M')setFlip(!S.flip);else if(e.key==='p'||e.key==='P')setPanels(!S.panels);
