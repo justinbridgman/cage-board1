@@ -111,9 +111,10 @@ output{font-variant-numeric:tabular-nums;min-width:58px;font-weight:800;color:va
     <button id="bIpad" data-s="ipad">iPad</button><button id="bCam" data-s="cam">This computer</button><button id="bDemo" data-s="demo">Demo</button></div></div>
   <div class="g"><label for="dly">Delay</label><button class="btn" id="dm" aria-label="Less delay">−</button><input type="range" id="dly" min="0.5" max="10" step="0.5"><button class="btn" id="dp" aria-label="More delay">+</button><output id="dlyV">2.5 s</output></div>
   <div class="g"><label for="syn">Data sync</label><input type="range" id="syn" min="-500" max="500" step="10"><output id="synV">0 ms</output></div>
+  <div class="g"><label for="zm2">View zoom</label><input type="range" id="zm2" min="1" max="4" step="0.1"><output id="zmV">1.0×</output><button class="btn" id="bFlip" aria-pressed="false">Mirror</button><button class="btn" id="bView">Reset view</button></div>
   <div class="g"><label for="hgt">Hitter height (in)</label><input type="number" id="hgt" min="60" max="82" step="1"></div>
   <div class="g"><button class="btn" id="bLive" aria-pressed="false">Live inset</button><button class="btn" id="bTest">Test swing</button><button class="btn" id="bFs">Full screen</button></div>
-  <div class="note" id="note">Keys: ← → delay · L live inset · T test swing · F full screen. Controls hide after a few seconds; move the mouse to bring them back.</div>
+  <div class="note" id="note">Keys: ← → delay · + − zoom · drag or scroll the video to pan and zoom · M mirror · 0 reset · L live inset · T test swing · F full screen. Controls hide after a few seconds; move the mouse to bring them back.</div>
 </div>
 
 <script src="lib/peerjs.min.js"></script>
@@ -124,7 +125,7 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'),out=$('out'),octx=out.getContext('2d'),msg=$('msg');
 
 /* ---------- settings ---------- */
-const S={delay:2.5,sync:0,height:72,live:false,source:'demo'};
+const S={delay:2.5,sync:0,height:72,live:false,source:'demo',zoom:1,px:0,py:0,flip:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('cageBoard')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('cageBoard',JSON.stringify(S))}catch(e){}};
 const MAXD=10;
@@ -204,7 +205,10 @@ class Delay{
     }
     return ok;
   }
-  draw(img,w,h){if(out.width!==w||out.height!==h){out.width=w;out.height=h}octx.drawImage(img,0,0,w,h);this.shown=true}
+  draw(img,w,h){
+    if(out.width!==w||out.height!==h){out.width=w;out.height=h}
+    const z=Math.max(1,S.zoom),sw=w/z,sh=h/z,sx=(w-sw)/2*(1+S.px),sy=(h-sh)/2*(1+S.py);
+    octx.setTransform(S.flip?-1:1,0,0,1,S.flip?w:0,0);octx.drawImage(img,sx,sy,sw,sh,0,0,w,h);octx.setTransform(1,0,0,1,0,0);this.shown=true}
 }
 const D=new Delay();
 
@@ -367,7 +371,7 @@ function tick(){
   $('live').style.display=$('liveL').style.display=S.live&&srcEl?'block':'none';
   if(S.live&&srcEl)liveC.drawImage(srcEl,0,0,384,216);
   // header + status
-  $('rep').textContent='REPLAY · '+S.delay.toFixed(1)+'s';
+  $('rep').textContent='REPLAY · '+S.delay.toFixed(1)+'s'+(S.zoom>1.01?' · '+S.zoom.toFixed(1)+'×':'')+(S.flip?' · MIRROR':'');
   const st=S.source==='demo'?['DEMO FEED','#FDD023']:S.source==='cam'?['THIS COMPUTER · CAMERA',camStream?'#3CC846':'#777']:
     ipadState==='live'?['iPAD · CONNECTED','#3CC846']:ipadState==='lost'?['iPAD · RECONNECTING','#E63C3C']:['iPAD · WAITING','#777'];
   $('srcT').textContent=st[0];$('led').style.background=st[1];
@@ -394,6 +398,19 @@ setDelay(S.delay);setSync(S.sync);hgt.value=S.height;$('bLive').setAttribute('ar
 dly.oninput=()=>setDelay(+dly.value);$('dm').onclick=()=>setDelay(S.delay-0.5);$('dp').onclick=()=>setDelay(S.delay+0.5);
 syn.oninput=()=>setSync(syn.value);
 hgt.onchange=()=>{S.height=+hgt.value||72;save();drawZone()};
+const zm2=$('zm2');
+const setView=(z,px,py)=>{S.zoom=Math.max(1,Math.min(4,Math.round(z*10)/10));const lim=S.zoom>1?1:0;S.px=Math.max(-lim,Math.min(lim,px));S.py=Math.max(-lim,Math.min(lim,py));zm2.value=S.zoom;$('zmV').textContent=S.zoom.toFixed(1)+'×';save()};
+const setFlip=f=>{S.flip=f;$('bFlip').setAttribute('aria-pressed',f);save()};
+setView(S.zoom,S.px,S.py);setFlip(!!S.flip);
+zm2.oninput=()=>setView(+zm2.value,S.px,S.py);
+$('bFlip').onclick=()=>setFlip(!S.flip);$('bView').onclick=()=>setView(1,0,0);
+const mid=$('mid');let drag=null;
+mid.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,px:S.px,py:S.py};mid.setPointerCapture(e.pointerId)});
+mid.addEventListener('pointermove',e=>{if(!drag||S.zoom<=1)return;const r=mid.getBoundingClientRect(),k=S.zoom-1;
+  setView(S.zoom,drag.px-(S.flip?-1:1)*2*(e.clientX-drag.x)/(r.width*k),drag.py-2*(e.clientY-drag.y)/(r.height*k))});
+mid.addEventListener('pointerup',()=>{drag=null});mid.addEventListener('pointercancel',()=>{drag=null});
+mid.addEventListener('wheel',e=>{e.preventDefault();setView(S.zoom*(e.deltaY<0?1.1:1/1.1),S.px,S.py)},{passive:false});
+mid.style.cursor='grab';
 const toggleLive=()=>{S.live=!S.live;save();$('bLive').setAttribute('aria-pressed',S.live)};
 $('bLive').onclick=toggleLive;
 const test=()=>{const p=newPitch(),now=performance.now();addEvent({type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz},now);addEvent({type:'hit',ev:p.ev||rnd(80,104).toFixed(1),la:p.la??14,dist:p.dist??330,spray:p.sp??-8,contact:p.cp??4.5},now+5)};
@@ -404,6 +421,7 @@ for(const b of document.querySelectorAll('.seg button'))b.onclick=()=>setSource(
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if(e.key==='ArrowRight'||e.key==='ArrowUp'){setDelay(S.delay+0.5);e.preventDefault()}
   else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){setDelay(S.delay-0.5);e.preventDefault()}
+  else if(e.key==='+'||e.key==='=')setView(S.zoom+0.2,S.px,S.py);else if(e.key==='-'||e.key==='_')setView(S.zoom-0.2,S.px,S.py);else if(e.key==='0')setView(1,0,0);else if(e.key==='m'||e.key==='M')setFlip(!S.flip);
   else if(e.key==='l'||e.key==='L')toggleLive();else if(e.key==='t'||e.key==='T')test();else if(e.key==='f'||e.key==='F')fs();
   wake()});
 const ctl=$('ctl');let hideT;const wake=()=>{ctl.classList.remove('hide');clearTimeout(hideT);hideT=setTimeout(()=>{if(!ctl.matches(':hover,:focus-within'))ctl.classList.add('hide')},4000)};

@@ -1,0 +1,10 @@
+{
+  "name": "LSU Cage Cam",
+  "short_name": "Cage Cam",
+  "start_url": "camera.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

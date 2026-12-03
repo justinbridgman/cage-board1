@@ -2,103 +2,224 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cage Cam">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
 <title>Cage Camera</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden}
+/* VOICE: a camera app — the picture is everything, controls get out of the way
+   IDEA: a broadcast camera monitor on a tripod in the cage
+   PICTURE: the live camera, edge to edge
+   COLOUR and TYPE: black, LSU purple glass panels, gold for the one action; system type
+   LAYOUT: status top-left, tools top-right, control dock bottom; all auto-hide when live */
+:root{--gold:#FDD023;--purple:#3F1A70;--glass:rgba(18,8,36,.78);--line:rgba(184,168,218,.28);--lav:#B8A8DA}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:14px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(0deg,rgba(22,10,42,.95),rgba(22,10,42,.75));display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-#st{flex:1 1 260px;display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.5px}
-#led{width:14px;height:14px;border-radius:50%;background:#777;flex:none}
-button,select{font:700 17px -apple-system,system-ui,sans-serif;min-height:48px;border-radius:10px;border:1px solid #5B2E9A;background:#2A1550;color:#fff;padding:0 16px}
-#code{font:800 20px -apple-system,system-ui,sans-serif;width:150px;min-height:48px;border-radius:10px;border:1px solid #5B2E9A;background:#0C0618;color:#FDD023;padding:0 12px;letter-spacing:3px}
-#go{background:#FDD023;color:#1A0B33;border:0;min-width:150px}
-#go.on{background:#E63C3C;color:#fff}
-#hint{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;text-align:center;font-weight:600;color:rgba(255,255,255,.8)}
+#grid{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+.ui{transition:opacity .35s,transform .35s}
+body.idle .ui.auto{opacity:0;pointer-events:none}
+body.idle #top.auto{transform:translateY(-10px)}
+#top{position:fixed;top:0;left:0;right:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,0))}
+.pill{display:flex;align-items:center;gap:10px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-weight:700;font-size:15px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+#led{width:12px;height:12px;border-radius:50%;background:#777;flex:none}
+#led.on{background:#3CC846;box-shadow:0 0 0 4px rgba(60,200,70,.25)}
+.tools{display:flex;gap:10px}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);color:#fff;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0;cursor:pointer}
+.ib[aria-pressed=true]{background:var(--gold);color:#1A0B33;border-color:var(--gold)}
+.ib svg{width:22px;height:22px}
+#dock{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(940px,calc(100vw - 28px));background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:12px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.idle #dock.auto{transform:translateX(-50%) translateY(10px)}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--lav)}
+select{font:600 16px -apple-system,system-ui,sans-serif;color:#fff;background:#1C0D36;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;max-width:220px}
+#zoomBox{flex:1;min-width:220px}
+.zrow{display:flex;align-items:center;gap:8px}
+.zrow button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#1C0D36;color:#fff;font:700 22px system-ui;padding:0}
+.zrow button:disabled,input:disabled{opacity:.35}
+input[type=range]{flex:1;accent-color:var(--gold);height:44px}
+#zv{min-width:54px;text-align:right;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+#zoomNote{font-size:13px;color:var(--lav)}
+#go{margin-left:auto;min-width:150px;min-height:56px;border-radius:16px;background:#2A1550;color:#fff;border:1px solid #E63C3C;font:800 19px -apple-system,system-ui,sans-serif;cursor:pointer}
+#setup{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(90% 70% at 50% 35%,#2A1252 0%,#0B0517 70%)}
+#setup .card{width:min(520px,100%);text-align:center;display:flex;flex-direction:column;gap:18px;align-items:center}
+#setup h1{margin:0;font:800 40px/1.05 -apple-system,system-ui,sans-serif;letter-spacing:-.01em}
+#setup h1 b{color:var(--gold)}
+#setup p{margin:0;color:var(--lav);font-size:17px;max-width:42ch}
+#code{font:800 44px -apple-system,system-ui,sans-serif;letter-spacing:.3em;text-align:center;width:260px;padding:10px 0 10px .3em;border-radius:18px;border:2px solid var(--purple);background:#0C0618;color:var(--gold)}
+#code:focus{outline:none;border-color:var(--gold)}
+#start{min-width:260px;min-height:64px;border-radius:18px;border:0;background:var(--gold);color:#1A0B33;font:800 22px -apple-system,system-ui,sans-serif;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#setupMsg{min-height:1.4em;font-weight:600;color:#ff8a80}
+.tip{font-size:14px;color:#8E7FB3}
+#toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:14px 20px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:80vw}
+#toast.show{opacity:1}
+#zbig{position:fixed;left:50%;top:22%;transform:translateX(-50%);font:800 44px -apple-system,system-ui,sans-serif;color:var(--gold);text-shadow:0 2px 12px #000;opacity:0;transition:opacity .3s;pointer-events:none}
+#zbig.show{opacity:1}
+@media (max-width:700px){#dock{gap:10px}#go{min-width:100%;margin-left:0}select{max-width:none}}
+@media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
 <body>
 <video id="v" playsinline autoplay muted></video>
-<div id="hint">Point the iPad at the hitter, then tap Start. Keep this page open and the iPad plugged in.</div>
-<div id="bar">
-  <input id="code" inputmode="numeric" maxlength="6" placeholder="Board code" aria-label="Board code" style="display:none">
-  <div id="st"><i id="led"></i><span id="stT">Ready</span></div>
-  <select id="cam" aria-label="Camera"><option value="">Back camera</option></select>
-  <select id="q" aria-label="Quality"><option value="1920x1080x60">1080p · 60</option><option value="1920x1080x30">1080p · 30</option><option value="1280x720x60" selected>720p · 60</option><option value="1280x720x30">720p · 30</option></select>
-  <button id="go">Start</button>
+<svg id="grid" viewBox="0 0 300 300" preserveAspectRatio="none"><g stroke="rgba(255,255,255,.45)" stroke-width="1" vector-effect="non-scaling-stroke"><line x1="100" y1="0" x2="100" y2="300"/><line x1="200" y1="0" x2="200" y2="300"/><line x1="0" y1="100" x2="300" y2="100"/><line x1="0" y1="200" x2="300" y2="200"/></g><line x1="150" y1="0" x2="150" y2="300" stroke="rgba(253,208,35,.75)" stroke-width="1.5" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/></svg>
+<div id="zbig">1.0×</div>
+
+<div id="top" class="ui auto">
+  <div class="pill"><i id="led"></i><span id="stT">Ready</span></div>
+  <div class="tools">
+    <button class="ib" id="bGrid" aria-pressed="false" aria-label="Framing grid" title="Framing grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></button>
+    <button class="ib" id="bFs" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
 </div>
+
+<div id="dock" class="ui auto">
+  <div class="f"><label for="cam">LENS</label><select id="cam"><option value="">Back camera</option></select></div>
+  <div class="f"><label for="q">QUALITY</label><select id="q"><option value="1920x1080x60">1080p · 60</option><option value="1920x1080x30">1080p · 30</option><option value="1280x720x60" selected>720p · 60</option><option value="1280x720x30">720p · 30</option></select></div>
+  <div class="f" id="zoomBox"><label for="z">ZOOM</label>
+    <div class="zrow"><button id="zm" aria-label="Zoom out">−</button><input type="range" id="z" min="1" max="5" step="0.1" value="1"><button id="zp" aria-label="Zoom in">+</button><span id="zv">1.0×</span></div>
+    <span id="zoomNote" hidden>This iPad doesn’t let web pages zoom the camera — switch lens, or zoom on the board.</span>
+  </div>
+  <button id="go">Stop</button>
+</div>
+
+<div id="setup">
+  <div class="card">
+    <h1>LSU <b>Cage Cam</b></h1>
+    <p id="setupP">Enter the code shown on the board, then start the camera. Keep this page open while you film.</p>
+    <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0000" aria-label="Board code" autocomplete="off">
+    <button id="start">Start camera</button>
+    <div id="setupMsg" role="status"></div>
+    <div class="tip" id="tip">Tip: Share › Add to Home Screen opens this as a full-screen app.</div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
 <script src="lib/peerjs.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
-let stream=null,pc=null,want=false,lock=null,retry=null,mode=null,peer=null,mc=null;
-const status=(t,c)=>{$('stT').textContent=t;$('led').style.background=c||'#777'};
-const send=(to,m)=>fetch('/kit/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({to,from:'camera'},m))}).catch(()=>{});
-const iceDone=p=>new Promise(res=>{if(p.iceGatheringState==='complete')return res();const t=setTimeout(res,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);res()}})});
+let stream=null,track=null,pc=null,want=false,lock=null,retry=null,mode=null,peer=null,mc=null,zcap=null,live=false;
+const PO=()=>{try{return JSON.parse(localStorage.getItem('peerOpts')||'null')||{debug:0}}catch(e){return {debug:0}}};
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const status=(t,c)=>{$('stT').textContent=t;$('led').className=c==='on'?'on':'';$('led').style.background=c&&c!=='on'?c:''};
+let toastT;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)};
 
+/* ---- auto-hide controls while live ---- */
+let idleT;const poke=()=>{document.body.classList.remove('idle');clearTimeout(idleT);if(live)idleT=setTimeout(()=>document.body.classList.add('idle'),5000)};
+addEventListener('pointerdown',poke,{passive:true});addEventListener('touchstart',poke,{passive:true});
+
+/* ---- camera ---- */
 async function openCam(){
+  const x=pc||(mc&&mc.peerConnection),sender=x&&x.getSenders().find(s=>s.track&&s.track.kind==='video');
   if(stream)stream.getTracks().forEach(t=>t.stop());
   const [w,h,f]=$('q').value.split('x').map(Number),id=$('cam').value;
   const video={width:{ideal:w},height:{ideal:h},frameRate:{ideal:f}};
-  if(id)video.deviceId={exact:id};else video.facingMode='environment';
+  if(id)video.deviceId={exact:id};else video.facingMode={ideal:'environment'};
   stream=await navigator.mediaDevices.getUserMedia({video,audio:false});
-  $('v').srcObject=stream;
-  const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
-  if(list.length&&$('cam').options.length<=1){$('cam').innerHTML='<option value="">Back camera</option>'+list.map(d=>`<option value="${d.deviceId}">${(d.label||'Camera').replace(/[<>&"]/g,'')}</option>`).join('')}
+  track=stream.getVideoTracks()[0];$('v').srcObject=stream;
+  const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&!/front/i.test(d.label));
+  if(list.length){const cur=track.getSettings().deviceId;$('cam').innerHTML=list.map(d=>`<option value="${d.deviceId}">${(d.label||'Camera').replace(/^Back /,'').replace(/[<>&"]/g,'')}</option>`).join('');if(cur)$('cam').value=cur}
+  setupZoom();
+  if(sender&&x.connectionState==='connected'){await sender.replaceTrack(track);return true}
+  return false;
 }
+function setupZoom(){
+  const caps=track&&track.getCapabilities?track.getCapabilities():{};zcap=caps.zoom||null;
+  const z=$('z'),ok=!!zcap&&zcap.max>zcap.min;
+  for(const id of ['z','zm','zp'])$(id).disabled=!ok;$('zoomNote').hidden=ok;
+  if(ok){z.min=zcap.min;z.max=Math.min(zcap.max,10);z.step=zcap.step||0.1;const cur=track.getSettings().zoom||zcap.min;z.value=cur;showZ(cur,false)}else{z.value=1;showZ(1,false)}
+}
+let zT,zbT;
+function showZ(v,big=true){$('zv').textContent=(+v).toFixed(1)+'×';if(big){const b=$('zbig');b.textContent=(+v).toFixed(1)+'×';b.classList.add('show');clearTimeout(zbT);zbT=setTimeout(()=>b.classList.remove('show'),700)}}
+function setZoom(v){if(!zcap||!track)return;v=Math.max(+$('z').min,Math.min(+$('z').max,+v));$('z').value=v;showZ(v);clearTimeout(zT);zT=setTimeout(()=>track.applyConstraints({advanced:[{zoom:v}]}).catch(()=>{}),30)}
+$('z').oninput=()=>setZoom($('z').value);
+$('zm').onclick=()=>setZoom(+$('z').value-0.5);$('zp').onclick=()=>setZoom(+$('z').value+0.5);
+let pinch=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+addEventListener('touchstart',e=>{if(e.touches.length===2&&zcap)pinch={d:dist(e.touches),z:+$('z').value}},{passive:true});
+addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){e.preventDefault();setZoom(pinch.z*dist(e.touches)/pinch.d)}},{passive:false});
+addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null},{passive:true});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+/* ---- connection: kit (local server) or hosted (PeerJS) ---- */
+const send=(to,m)=>fetch('/kit/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({to,from:'camera'},m))}).catch(()=>{});
+const iceDone=p=>new Promise(res=>{if(p.iceGatheringState==='complete')return res();const t=setTimeout(res,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);res()}})});
+async function boost(x){try{for(const s of x.getSenders()){const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';await s.setParameters(p)}}catch(e){}}
+const code=()=>$('code').value.trim();
+const onLive=x=>{clearTimeout(retry);live=true;status(mode==='peer'?'Live · board '+code():'Live on the board','on');boost(x);poke()};
+const onLost=()=>{live=false;poke();status('Lost the board — reconnecting…','#E63C3C');clearTimeout(retry);retry=setTimeout(call,3000)};
 function call(){return mode==='peer'?callPeer():callKit()}
 async function callKit(){
   clearTimeout(retry);if(!want||!stream)return;
   try{if(pc)pc.close()}catch(e){}
-  pc=new RTCPeerConnection({iceServers:[]});
-  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
-  pc.onconnectionstatechange=()=>{const s=pc.connectionState;
-    if(s==='connected'){status('Live on the board','#3CC846');boost(pc)}
-    else if(s==='failed'||s==='disconnected'){status('Lost the board — retrying…','#E63C3C');retry=setTimeout(call,3000)}};
-  await pc.setLocalDescription(await pc.createOffer());await iceDone(pc);
-  send('board',{kind:'offer',sdp:pc.localDescription.sdp});status('Calling the board…','#FDD023');
-  retry=setTimeout(()=>{if(pc&&pc.connectionState!=='connected')call()},10000);
+  const me=pc=new RTCPeerConnection({iceServers:[]});stream.getTracks().forEach(t=>me.addTrack(t,stream));
+  me.onconnectionstatechange=()=>{if(pc!==me)return;const s=me.connectionState;if(s==='connected')onLive(me);else if(s==='failed'||s==='disconnected')onLost()};
+  await me.setLocalDescription(await me.createOffer());await iceDone(me);
+  send('board',{kind:'offer',sdp:me.localDescription.sdp});status('Calling the board…','#FDD023');
+  retry=setTimeout(()=>{if(pc===me&&me.connectionState!=='connected')call()},10000);
 }
-async function boost(x){try{for(const s of x.getSenders()){const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';await s.setParameters(p)}}catch(e){}}
-async function poll(){
-  for(;;){try{const a=await (await fetch('/kit/recv?id=camera',{cache:'no-store'})).json();
-    for(const m of a){if(m.kind==='answer'&&pc){try{await pc.setRemoteDescription({type:'answer',sdp:m.sdp})}catch(e){}}else if(m.kind==='hello'&&want)call()}
-  }catch(e){status('Can’t reach the cage computer','#E63C3C');await new Promise(r=>setTimeout(r,2000))}}
-}
-async function keepAwake(){try{if('wakeLock' in navigator&&want)lock=await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
-$('go').onclick=async()=>{
-  if(want){want=false;clearTimeout(retry);try{pc&&pc.close()}catch(e){}pc=null;$('go').textContent='Start';$('go').classList.remove('on');status('Stopped');try{lock&&lock.release()}catch(e){}return}
-  try{await openCam()}catch(e){status('Camera blocked — allow camera access for this site in Safari','#E63C3C');return}
-  want=true;$('go').textContent='Stop';$('go').classList.add('on');$('hint').style.display='none';keepAwake();call();
-};
-const change=async()=>{if(!want)return;try{await openCam();call()}catch(e){status('That camera setting isn’t available','#E63C3C')}};
-$('cam').onchange=change;$('q').onchange=change;
-const PO=()=>{try{return JSON.parse(localStorage.getItem('peerOpts')||'null')||{debug:0}}catch(e){return {debug:0}}};
+async function poll(){for(;;){try{const a=await (await fetch('/kit/recv?id=camera',{cache:'no-store'})).json();
+  for(const m of a){if(m.kind==='answer'&&pc){try{await pc.setRemoteDescription({type:'answer',sdp:m.sdp})}catch(e){}}else if(m.kind==='hello'&&want)call()}
+}catch(e){status('Can’t reach the cage computer','#E63C3C');await new Promise(r=>setTimeout(r,2000))}}}
 function callPeer(){
-  if(!window.Peer){status('Couldn’t load the connection library — reload the page','#E63C3C');return}
   clearTimeout(retry);if(!want||!stream)return;
-  const code=$('code').value.trim();if(!code){status('Type the board code shown on the TV','#E63C3C');return}
+  if(!window.Peer){status('Couldn’t load — reload the page','#E63C3C');return}
   if(!peer||peer.destroyed){status('Connecting…','#FDD023');peer=new Peer(PO());
     peer.on('open',()=>callPeer());
-    peer.on('error',e=>{if(e.type==='peer-unavailable')status('No board with code '+code+' — check the code. Retrying…','#E63C3C');else{status('Connection problem ('+e.type+'). Retrying…','#E63C3C');try{peer.destroy()}catch(x){}peer=null}retry=setTimeout(callPeer,4000)});
+    peer.on('error',e=>{if(e.type==='peer-unavailable')status('No board with code '+code()+' — retrying','#E63C3C');else{status('Connection problem — retrying','#E63C3C');try{peer.destroy()}catch(x){}peer=null}clearTimeout(retry);retry=setTimeout(callPeer,4000)});
     return}
   if(!peer.open)return;
   try{mc&&mc.close()}catch(e){}
-  const me=mc=peer.call('lsu-cage-board-'+code,stream);status('Calling the board…','#FDD023');
+  const me=mc=peer.call('lsu-cage-board-'+code(),stream);status('Calling board '+code()+'…','#FDD023');
   const x=me&&me.peerConnection;
-  if(x)x.addEventListener('connectionstatechange',()=>{if(mc!==me)return;const s=x.connectionState;
-    if(s==='connected'){clearTimeout(retry);status('Live on the board · code '+code,'#3CC846');boost(x)}
-    else if(s==='failed'||s==='disconnected'){status('Lost the board — retrying…','#E63C3C');retry=setTimeout(callPeer,3000)}});
-  if(me)me.on('close',()=>{if(mc===me&&want){status('Board closed — retrying…','#E63C3C');retry=setTimeout(callPeer,3000)}});
-  retry=setTimeout(()=>{if(!x||x.connectionState!=='connected')callPeer()},12000);
+  if(x)x.addEventListener('connectionstatechange',()=>{if(mc!==me)return;const s=x.connectionState;if(s==='connected')onLive(x);else if(s==='failed'||s==='disconnected')onLost()});
+  if(me)me.on('close',()=>{if(mc===me&&want)onLost()});
+  retry=setTimeout(()=>{if(mc===me&&(!x||x.connectionState!=='connected'))callPeer()},12000);
 }
-$('code').value=(location.hash||'').replace('#','');
-$('code').onchange=()=>{if(want)callPeer()};
-fetch('/kit/ping',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){mode='kit';poll()}else throw 0}).catch(()=>{mode='peer';$('code').style.display='';
-  if(!window.isSecureContext)status('Open this page with https:// so Safari allows the camera','#E63C3C');else status($('code').value?'Ready · board code '+$('code').value:'Type the board code shown on the TV')});
+async function keepAwake(){try{if('wakeLock' in navigator&&want)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(want&&!live)call()}});
+
+/* ---- start / stop ---- */
+async function start(){
+  $('setupMsg').textContent='';
+  if(mode==='peer'&&!/^\d{3,6}$/.test(code())){$('setupMsg').textContent='Type the code shown on the board.';$('code').focus();return}
+  store.set('cageCode',code());
+  try{await openCam()}catch(e){$('setupMsg').textContent=window.isSecureContext?'Camera blocked — in Settings › Safari › Camera choose Allow, then try again.':'Open this page with https:// so Safari allows the camera.';return}
+  want=true;$('setup').style.display='none';keepAwake();goFs(true);call();poke();
+}
+function stop(){
+  want=false;live=false;clearTimeout(retry);try{pc&&pc.close()}catch(e){}try{mc&&mc.close()}catch(e){}pc=mc=null;
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;$('v').srcObject=null;
+  try{lock&&lock.release()}catch(e){}status('Stopped');$('setup').style.display='';poke();
+}
+$('start').onclick=start;$('go').onclick=stop;
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+const change=async()=>{if(!want)return;try{const swapped=await openCam();if(!swapped)call();const o=$('cam').selectedOptions[0];toast((o?o.textContent:'Camera')+' · '+$('q').selectedOptions[0].textContent)}catch(e){toast('That camera setting isn’t available')}};
+$('cam').onchange=change;$('q').onchange=change;
+
+/* ---- full screen + grid ---- */
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function goFs(quiet){const d=document.documentElement;
+  if(fsEl()){if(!quiet)(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+  const req=d.requestFullscreen||d.webkitRequestFullscreen,tip=()=>{if(!quiet)toast('For full screen: Share › Add to Home Screen, then open Cage Cam')};
+  if(req){try{const r=req.call(d);if(r&&r.catch)r.catch(tip)}catch(e){tip()}}else if(!navigator.standalone)tip();
+}
+$('bFs').onclick=()=>goFs(false);
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches){$('bFs').style.display='none';$('tip').style.display='none'}
+$('bGrid').onclick=()=>{const on=$('bGrid').getAttribute('aria-pressed')!=='true';$('bGrid').setAttribute('aria-pressed',on);$('grid').style.display=on?'block':'none';store.set('cageGrid',on?'1':'')};
+if(store.get('cageGrid'))$('bGrid').click();
+const fitGrid=()=>{const v=$('v'),g=$('grid'),vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh){g.style.cssText+=';inset:0;width:100%;height:100%';return}
+  const k=Math.min(innerWidth/vw,innerHeight/vh),w=vw*k,h=vh*k;Object.assign(g.style,{inset:'auto',left:(innerWidth-w)/2+'px',top:(innerHeight-h)/2+'px',width:w+'px',height:h+'px'})};
+$('v').addEventListener('loadedmetadata',fitGrid);$('v').addEventListener('resize',fitGrid);addEventListener('resize',fitGrid);
+
+/* ---- boot ---- */
+$('code').value=(location.hash||'').replace('#','')||store.get('cageCode')||'';
+fetch('/kit/ping',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){mode='kit';$('code').style.display='none';$('setupP').textContent='The cage computer is ready. Start the camera and keep this page open while you film.';poll()}else throw 0})
+  .catch(()=>{mode='peer';if(!window.isSecureContext)$('setupMsg').textContent='Open this page with https:// so Safari allows the camera.'});
 }
 </script>
 </body>
