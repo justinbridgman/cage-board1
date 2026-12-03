@@ -61,6 +61,13 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-
 #zbig{position:fixed;left:50%;top:22%;transform:translateX(-50%);font:800 44px -apple-system,system-ui,sans-serif;color:var(--gold);text-shadow:0 2px 12px #000;opacity:0;transition:opacity .3s;pointer-events:none}
 #zbig.show{opacity:1}
 @media (max-width:700px){#dock{gap:10px}#go{min-width:100%;margin-left:0}select{max-width:none}}
+/* phones on their side: slimmer bars so the picture stays big */
+@media (max-height:500px){#top{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:6px}.pill{padding:7px 12px;font-size:13px}.ib{width:40px;height:40px}
+  #dock{bottom:max(8px,env(safe-area-inset-bottom));padding:8px 10px;gap:10px;border-radius:16px;flex-wrap:nowrap;width:min(900px,calc(100vw - 20px))}
+  .f label{display:none}select{min-height:38px;font-size:14px;max-width:150px}.zrow button{width:38px;height:38px}#zoomBox{min-width:160px}#zoomNote{display:none}
+  #go{min-width:100px;min-height:44px;font-size:16px}#setup h1{font-size:30px}#code{font-size:32px;width:200px}#start{min-height:52px}#setup .card{gap:10px}#setup p{font-size:15px}}
+#rot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:16px 22px;font-weight:700;text-align:center;display:none;pointer-events:none}
+@media (orientation:portrait) and (max-width:600px){body.live #rot{display:block}}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
@@ -90,14 +97,15 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-
 <div id="setup">
   <div class="card">
     <h1>LSU <b>Cage Cam</b></h1>
-    <p id="setupP">Enter the code shown on the board, then start the camera. Keep this page open while you film.</p>
+    <p id="setupP">Works on iPad or iPhone. Enter the code shown on the board, then start the camera. Keep this page open while you film.</p>
     <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0000" aria-label="Board code" autocomplete="off">
     <button id="start">Start camera</button>
     <div id="setupMsg" role="status"></div>
-    <div class="tip" id="tip">Tip: Share › Add to Home Screen opens this as a full-screen app.</div>
+    <div class="tip" id="tip">Tip: Share › Add to Home Screen opens this as a full-screen app (the only way to go full screen on iPhone).</div>
   </div>
 </div>
 <div id="toast" role="status"></div>
+<div id="rot">Turn the phone sideways<br><span style="font-weight:500;color:#B8A8DA">so the video fills the TV</span></div>
 
 <script src="lib/peerjs.min.js"></script>
 <script>
@@ -150,8 +158,8 @@ const send=(to,m)=>fetch('/kit/send',{method:'POST',headers:{'content-type':'app
 const iceDone=p=>new Promise(res=>{if(p.iceGatheringState==='complete')return res();const t=setTimeout(res,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);res()}})});
 async function boost(x){try{for(const s of x.getSenders()){const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=8e6;p.degradationPreference='maintain-resolution';await s.setParameters(p)}}catch(e){}}
 const code=()=>$('code').value.trim();
-const onLive=x=>{clearTimeout(retry);live=true;status(mode==='peer'?'Live · board '+code():'Live on the board','on');boost(x);poke()};
-const onLost=()=>{live=false;poke();status('Lost the board — reconnecting…','#E63C3C');clearTimeout(retry);retry=setTimeout(call,3000)};
+const onLive=x=>{clearTimeout(retry);live=true;document.body.classList.add('live');status(mode==='peer'?'Live · board '+code():'Live on the board','on');boost(x);poke()};
+const onLost=()=>{live=false;document.body.classList.remove('live');poke();status('Lost the board — reconnecting…','#E63C3C');clearTimeout(retry);retry=setTimeout(call,3000)};
 function call(){return mode==='peer'?callPeer():callKit()}
 async function callKit(){
   clearTimeout(retry);if(!want||!stream)return;
@@ -205,7 +213,7 @@ $('cam').onchange=change;$('q').onchange=change;
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 function goFs(quiet){const d=document.documentElement;
   if(fsEl()){if(!quiet)(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
-  const req=d.requestFullscreen||d.webkitRequestFullscreen,tip=()=>{if(!quiet)toast('For full screen: Share › Add to Home Screen, then open Cage Cam')};
+  const req=d.requestFullscreen||d.webkitRequestFullscreen,tip=()=>{if(!quiet)toast('For full screen: Share › Add to Home Screen, then open Cage Cam from the home screen')};
   if(req){try{const r=req.call(d);if(r&&r.catch)r.catch(tip)}catch(e){tip()}}else if(!navigator.standalone)tip();
 }
 $('bFs').onclick=()=>goFs(false);

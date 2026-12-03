@@ -294,11 +294,11 @@
 
   <h3>Camera</h3>
   <label>Video from
-    <select id="sCamMode"><option value="ipad">iPad over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="axis">Camera address (below)</option></select>
+    <select id="sCamMode"><option value="ipad">iPad or iPhone over Wi-Fi (scan the QR code)</option><option value="device">Camera plugged into this computer</option><option value="axis">Camera address (below)</option></select>
   </label>
   <label id="camDevRow">Camera plugged in <select id="sCamDev"></select></label>
   <div class="status" id="ipadStatus"></div>
-  <div class="btns"><button id="newCode" type="button">New iPad code</button></div>
+  <div class="btns"><button id="newCode" type="button">New pairing code</button></div>
   <label>Camera address <input type="text" id="sCam"></label>
   <div class="btns"><button id="vSave" type="button">Save this address as an angle</button><button id="vRemove" type="button">Remove this angle</button></div>
   <div class="note">Angles show in the dropdown above the camera address on the video's toolbar.</div>
@@ -327,13 +327,11 @@
   </label>
   <label>Source
     <select id="sSource">
-      <option value="screen">TrackMan portable — read the TrackMan app screen</option>
+      <option value="screen">TrackMan portable (B1) — read the TrackMan app screen</option>
       <option value="demo">Demo (made-up pitches)</option>
-      <option value="live">Live TrackMan feed (stadium system)</option>
       <option value="off">Off</option>
     </select>
   </label>
-  <label>TrackMan feed <input type="text" id="sFeed"></label>
   <div class="two">
     <label>Units from feed
       <select id="sUnits"><option value="auto">Auto-detect</option><option value="imperial">Imperial</option><option value="metric">Metric</option></select>
@@ -378,9 +376,10 @@
     title: 'LSU *Baseball*', sub: 'Alex Box Stadium',
     stats: ['speed', 'effVelo', 'spin', 'ivb', 'hb', 'type', 'exitVelo', 'launch', 'dist', 'hitSpin'],
     col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [], cam: '', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
-    camMode: 'ipad', camDev: '', code: '', trDev: '', source: 'demo', feed: 'ws://130.39.196.107/databroadcaster/broadcasthub', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
+    camMode: 'ipad', camDev: '', code: '', trDev: '', source: 'screen', feed: '', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
   }, store.get('settings', {}));
   if (S.zoneN !== 'hitter') S.zoneN = '1';
+  if (!store.get('portableDefault', false)) { if (S.source === 'live' || S.source === 'demo') S.source = 'screen'; S.feed = ''; store.set('portableDefault', true); }   // cage: TrackMan portable is the data source
   if (!store.get('q720at30', false)) { if (S.res === '960x540') S.res = '1280x720'; if (+S.fps === 25) S.fps = 30; store.set('q720at30', true); }
   if (!store.get('effVeloAdded', false)) {
     if (!S.stats.includes('effVelo') && S.stats.filter(k => ['type','speed','effVelo','spin','spinAxis','tilt','ivb','vb','hb','ext','relH','relSide','vRelAng','hRelAng','vaa','haa','speedDrop','plateH','plateSide','zoneTime','call'].includes(k)).length < 6) S.stats.push('effVelo');
@@ -873,7 +872,7 @@
         try { ctx.drawImage(pic, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch {}
       }
       tag.hidden = false; tag.textContent = S.delay > 0 ? `DELAYED ${S.delay}s` : 'LIVE';
-      const [sw, sh] = size(src()), name = S.camMode === 'ipad' ? 'iPad' : S.camMode === 'device' ? 'Camera' : 'Connected';
+      const [sw, sh] = size(src()), name = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera' : 'Connected';
       $('vState').textContent = `${name} · ${sw}×${sh}`;
       $('camStatus').innerHTML = `<b>${name}</b> · ${sw}×${sh}${S.delay ? ` · ~${Math.round(frames.length * sw * sh * 4 / 1048576)} MB buffered` : ''}`;
       requestAnimationFrame(draw);
@@ -909,8 +908,8 @@
       });
     }
     function status() {
-      const t = { off: 'iPad link off.', starting: 'Starting iPad link…', waiting: `Waiting for the iPad · code <b>${S.code}</b>`, connecting: 'iPad found — connecting…',
-        live: '<b>iPad connected</b>', lost: 'iPad dropped — it reconnects by itself', retry: 'Can’t reach the pairing service — retrying (needs internet)' }[state] || '';
+      const t = { off: 'iPad link off.', starting: 'Starting iPad link…', waiting: `Waiting for the iPad / iPhone · code <b>${S.code}</b>`, connecting: 'Camera found — connecting…',
+        live: '<b>iPad / iPhone connected</b>', lost: 'Camera dropped — it reconnects by itself', retry: 'Can’t reach the pairing service — retrying (needs internet)' }[state] || '';
       $('ipadStatus').innerHTML = S.camMode === 'ipad' ? t : '';
     }
     let shown = null;
@@ -919,8 +918,8 @@
       const key = state + S.code; if (shown === key) return; shown = key;
       let qr = '';
       try { const g = qrcode(0, 'M'); g.addData(camURL()); g.make(); qr = `<div class="qr">${g.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>`; } catch {}
-      const head = state === 'lost' ? 'iPad dropped — waiting for it to reconnect' : state === 'connecting' ? 'iPad found — connecting…' : state === 'retry' ? 'Pairing service unreachable — retrying' : 'Scan with the iPad camera';
-      box.innerHTML = `<div>${head}</div>${qr}<small>Or open <b>${camURL().replace(/^https?:\/\//, '')}</b> in Safari on the iPad and tap Start. Board code <b>${S.code}</b>.</small>`;
+      const head = state === 'lost' ? 'Camera dropped — waiting for it to reconnect' : state === 'connecting' ? 'Camera found — connecting…' : state === 'retry' ? 'Pairing service unreachable — retrying' : 'Scan with the iPad or iPhone camera';
+      box.innerHTML = `<div>${head}</div>${qr}<small>Or open <b>${camURL().replace(/^https?:\/\//, '')}</b> in Safari on the iPad or iPhone and tap Start. Board code <b>${S.code}</b>.</small>`;
     }
     function newCode() { S.code = String(Math.floor(1000 + Math.random() * 9000)); save(); try { peer && peer.destroy(); } catch {} peer = null; stream = null; shown = null; start(); status(); }
     return { start, status, showPair, newCode, stream: () => stream };
@@ -1155,7 +1154,7 @@
       } else showReading(v);
     };
     async function start() {
-      if (!S.trDev) { setLive('error', 'pick the TrackMan screen source in Settings'); trStatus(); return; }
+      if (!S.trDev) { trStatus(); return; }
       try {
         const st = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: S.trDev }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         CR.start(st); listDevices();
@@ -1181,6 +1180,7 @@
       const tag = $('liveTag'), span = tag.querySelector('span'); tag.hidden = false;
       tag.className = 'live' + (st === 'reading' ? ' on' : ''); span.textContent = st === 'reading' ? 'TRACKMAN LIVE' : st === 'finding' ? 'FINDING NUMBERS' : 'NO DATA';
       $('feedStatus').innerHTML = txt;
+      if (st === 'off') { span.textContent = 'TRACKMAN: PRESS S TO CONNECT'; $('feedStatus').innerHTML = 'Pick the TrackMan screen source under <b>TrackMan portable</b> below, then press Read it.'; }
     }
     if (!document.body.classList.contains('drawerOpen')) return;
     const c = $('rdrPrev'), g = c.getContext('2d'), v = CR.vid;
@@ -1216,7 +1216,7 @@
     clearInterval(demoT); stopFeed(); if (!keepScreen) screenSrc.stop();
     if (S.source === 'demo') { setLive('demo'); demoPitch(); demoT = setInterval(demoPitch, 7000); }
     else if (S.source === 'live') connectFeed();
-    else if (S.source === 'screen') { setLive('connecting'); if (!keepScreen) screenSrc.start(); }
+    else if (S.source === 'screen') { if (!keepScreen) { if (S.trDev) { setLive('connecting'); screenSrc.start(); } else setLive('error', 'pick the TrackMan screen source'); } }
     else setLive('off');
   }
 
@@ -1234,7 +1234,7 @@
     $('sZoneFt').value = Math.floor(S.zoneHeightIn / 12); $('sZoneIn').value = S.zoneHeightIn % 12; $('sNoNameABS').checked = S.noNameABS;
     $('sCam').value = S.cam; $('sRes').value = S.res; $('sFps').value = String(S.fps); $('sDelay').value = S.delay; $('sZoom').value = S.zoom;
     $('sTypeSrc').value = S.typeSource;
-    $('sSource').value = S.source; $('sFeed').value = S.feed; $('sUnits').value = S.units; $('sClear').value = S.clearAfter; $('sSync').checked = S.sync;
+    $('sSource').value = S.source; $('sUnits').value = S.units; $('sClear').value = S.clearAfter; $('sSync').checked = S.sync;
   }
   // turn a metric on/off for its side (max per side), keep the catalog order
   function toggleStat(k, on) {
@@ -1383,7 +1383,7 @@
   function fillAngles() {
     const list = $('vAngleList'); list.innerHTML = '';
     const cur = S.camMode === 'axis' ? S.cams.findIndex(c => normUrl(c.url) === normUrl(S.cam)) : -1;
-    [['ipad', 'iPad camera', 'scan the QR code'], ['device', 'Camera plugged in', 'USB / capture']].forEach(([m, name, sub]) => {
+    [['ipad', 'iPad / iPhone', 'scan the QR code'], ['device', 'Camera plugged in', 'USB / capture']].forEach(([m, name, sub]) => {
       const b = document.createElement('button'); b.type = 'button'; if (S.camMode === m) b.className = 'on';
       b.textContent = name; const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm);
       b.onclick = () => { $('vAngleList').hidden = true; S.camMode = m; save(); $('sCamMode').value = m; showCamRows(); syncCamBar(); cam.connect(); };
@@ -1396,7 +1396,7 @@
       b.onclick = () => { $('vAngleList').hidden = true; S.cam = c.url; S.camMode = 'axis'; save(); $('sCamMode').value = 'axis'; showCamRows(); syncCamBar(); cam.connect(); };
       list.appendChild(b);
     });
-    $('vAngleName').textContent = S.camMode === 'ipad' ? 'iPad camera' : S.camMode === 'device' ? 'Camera plugged in' : cur >= 0 ? S.cams[cur].name : 'Typed address';
+    $('vAngleName').textContent = S.camMode === 'ipad' ? 'iPad / iPhone' : S.camMode === 'device' ? 'Camera plugged in' : cur >= 0 ? S.cams[cur].name : 'Typed address';
     $('vRemove').disabled = cur < 0;
   }
   function syncCamBar() {
@@ -1448,7 +1448,6 @@
   $('sRes').addEventListener('change', e => { S.res = e.target.value; save(); cam.connect(); });
   $('sFps').addEventListener('change', e => { S.fps = +e.target.value; save(); cam.connect(); });
   $('sSource').addEventListener('change', e => { S.source = e.target.value; save(); applySource(); });
-  $('sFeed').addEventListener('change', e => { S.feed = e.target.value.trim(); save(); if (S.source === 'live') connectFeed(); });
   $('sUnits').addEventListener('change', e => { S.units = e.target.value; save(); });
   $('sTypeSrc').addEventListener('change', e => { S.typeSource = e.target.value; save(); });
 
