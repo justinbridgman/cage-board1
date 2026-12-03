@@ -45,8 +45,8 @@
     raw: {}, hist: {}, count: { p: 0, h: 0 }, sentSpeed: null, sentEV: null, cv: document.createElement('canvas'), cc: null, wFull: null, wNum: null, run: 0, miss: 0, last: {}, prev: {}, sent: { p: '', h: '' },
   };
   R.vid.muted = true; R.vid.playsInline = true; R.cc = R.cv.getContext('2d', { willReadFrequently: true });
-  try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); R.flip = localStorage.getItem('tmFlip') === '1'; } catch (e) {}
-  R.setFlip = on => { R.flip = !!on; try { localStorage.setItem('tmFlip', on ? '1' : ''); } catch (e) {} R.layout = null; R.hist = {}; };
+  try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); R.flip = localStorage.getItem('tmFlip') === '1'; R.manualFlip = localStorage.getItem('tmFlipManual') === '1'; } catch (e) {}
+  R.setFlip = on => { R.flip = !!on; R.manualFlip = true; try { localStorage.setItem('tmFlip', on ? '1' : ''); localStorage.setItem('tmFlipManual', '1'); } catch (e) {} R.layout = null; R.hist = {}; };
   const saveLayout = () => { try { localStorage.setItem('tmLayout', JSON.stringify(R.layout)); } catch (e) {} };
 
   function loadLib() {
@@ -60,10 +60,10 @@
     if (!R.wNum) { R.wNum = await Tesseract.createWorker('eng', 1, opt); await R.wNum.setParameters({ tessedit_char_whitelist: '0123456789.-', tessedit_pageseg_mode: '7' }); }
   }
   // grab a frame, grayscale, dark text on light background (TrackMan is usually light-on-dark)
-  function frame(scale) {
+  function frame(scale, fl = R.flip) {
     const v = R.vid, w = v.videoWidth, h = v.videoHeight; if (!w || !h) return null;
     const W = Math.round(w * scale), H = Math.round(h * scale);
-    R.cv.width = W; R.cv.height = H; R.cc.save(); if (R.flip) { R.cc.translate(W, 0); R.cc.scale(-1, 1); } R.cc.drawImage(v, 0, 0, W, H); R.cc.restore();
+    R.cv.width = W; R.cv.height = H; R.cc.save(); if (fl) { R.cc.translate(W, 0); R.cc.scale(-1, 1); } R.cc.drawImage(v, 0, 0, W, H); R.cc.restore();
     const im = R.cc.getImageData(0, 0, W, H), d = im.data; let sum = 0;
     for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; sum += g; }
     if (sum / (d.length / 4) < 120) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
@@ -81,7 +81,7 @@
     g.putImageData(im, 0, 0); return c;
   }
 
-  async function locate() {
+  async function locate(fl = R.flip) {
     R.state = 'finding'; R.msg = 'Finding the numbers on the TrackMan screen…';
     const base = Math.min(1, 1800 / (R.vid.videoWidth || 1800));
     // read the screen at several sizes (big numbers read better small, small labels better big) and pool what's found,
@@ -114,12 +114,12 @@
     let f0 = null;
     // 1) the whole screen at several sizes (big numbers read better small)
     for (const sc of [1, 0.85, 0.65, 0.45, 0.3]) {
-      const f = frame(base * sc); if (!f) { R.state = 'waiting'; return false; } f0 = f0 || f;
+      const f = frame(base * sc, fl); if (!f) { R.state = 'waiting'; return false; } f0 = f0 || f;
       ingest(await R.wFull.recognize(R.cv), b => ({ x0: b.x0 / f.W, y0: b.y0 / f.H, x1: b.x1 / f.W, y1: b.y1 / f.H }));
     }
     // 2) thin horizontal strips, so small labels aren't drowned out by the big numbers beside them
     {
-      const f = frame(base); const strip = document.createElement('canvas'), sg = strip.getContext('2d');
+      const f = frame(base, fl); const strip = document.createElement('canvas'), sg = strip.getContext('2d');
       const SH = 0.12, STEP = 0.06, M = 16;
       for (let y = 0; y < 1 - SH / 2; y += STEP) {
         const y0 = Math.round(y * f.H), h = Math.round(Math.min(SH, 1 - y) * f.H);
@@ -208,13 +208,11 @@
         if (!R.vid.videoWidth) { R.state = 'waiting'; await new Promise(r => setTimeout(r, 400)); continue; }
         if (!R.layout || !R.layout.fields) {
           let ok = false;
-          for (const fl of [R.flip, !R.flip]) {                // maybe the camera mirrors the picture: try it the other way round too
-            R.flip = fl;
-            if (await locate()) ok = true;
-            if (ok) break;
+          for (const fl of (R.manualFlip ? [R.flip] : [R.flip, !R.flip])) {   // maybe the camera mirrors the picture: test it the other way round too (behind the scenes)
+            if (await locate(fl)) { ok = true; if (fl !== R.flip) { R.flip = fl; try { localStorage.setItem('tmFlip', fl ? '1' : ''); } catch (e) {} } break; }
           }
-          if (ok) { try { localStorage.setItem('tmFlip', R.flip ? '1' : ''); } catch (e) {} continue; }
-          R.flip = !R.flip; await new Promise(r => setTimeout(r, 1500)); continue;
+          if (!ok) await new Promise(r => setTimeout(r, 1500));
+          continue;
         }
         R.state = 'reading'; await readPass();
       } catch (e) { console.warn('reader', e); await new Promise(r => setTimeout(r, 1000)); }
