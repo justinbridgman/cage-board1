@@ -348,9 +348,9 @@
   <div class="status" id="feedStatus"></div>
 
   <h3>TrackMan portable (app screen)</h3>
-  <div class="note">The TrackMan iPad's screen comes into this computer through an HDMI capture dongle (it shows up as a camera), or share a window that shows it. The board finds each labelled number once, remembers where it sits, then reads it live. Keep the same TrackMan screen up; press Re-find if you change it.</div>
+  <div class="note">Connect the TrackMan iPad to this computer: iPad → USB-C-to-HDMI adapter → HDMI cable → HDMI capture dongle → USB port. Pick the dongle below and press Read it. The board finds each labelled number once, remembers where it sits, then reads it live. Keep the same TrackMan screen up; press Re-find if you change it.</div>
   <label>TrackMan screen comes from <select id="sTrDev"></select></label>
-  <div class="btns"><button id="trUse" class="primary" type="button">Read it</button><button id="trShare" type="button">Share a window</button><button id="trFind" type="button">Re-find numbers</button><button id="trFlip" type="button">Mirror TrackMan image</button><button id="trStop" type="button">Stop</button></div>
+  <div class="btns"><button id="trUse" class="primary" type="button">Read it</button><button id="trShare" type="button">Share a window</button><button id="trFind" type="button">Re-find numbers</button><button id="trStop" type="button">Stop</button></div>
   <div class="status" id="trStatus">Not reading.</div>
   <canvas id="rdrPrev" width="340" height="191"></canvas>
   <div id="rdrList"></div>
@@ -956,7 +956,11 @@
       const d = (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'videoinput');
       const opts = d.map((x, i) => `<option value="${x.deviceId}">${(x.label || 'Camera ' + (i + 1)).replace(/[<>&"]/g, '')}</option>`).join('');
       $('sCamDev').innerHTML = '<option value="">First camera found</option>' + opts; $('sCamDev').value = S.camDev || '';
-      $('sTrDev').innerHTML = '<option value="">Pick the capture dongle…</option>' + opts; $('sTrDev').value = S.trDev || '';
+      const BUILTIN = /integrated|webcam|facetime|built-?in|front|rear|ir camera|hello/i;
+      const caps = d.filter(x => !BUILTIN.test(x.label || ''));
+      const copts = caps.map((x, i) => `<option value="${x.deviceId}">${(x.label || 'Capture device ' + (i + 1)).replace(/[<>&"]/g, '')}</option>`).join('');
+      $('sTrDev').innerHTML = (caps.length ? '<option value="">Pick the capture dongle…</option>' : '<option value="">No capture dongle found — plug it in</option>') + copts;
+      $('sTrDev').value = caps.some(x => x.deviceId === S.trDev) ? S.trDev : '';
     } catch {}
   }
 
@@ -1211,7 +1215,7 @@
     if (!document.body.classList.contains('drawerOpen')) return;
     const c = $('rdrPrev'), g = c.getContext('2d'), v = CR.vid;
     if (v.videoWidth) {
-      c.height = Math.round(c.width * v.videoHeight / v.videoWidth); g.save(); if (CR.flip) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0, c.width, c.height); g.restore(); $('trFlip').classList.toggle('primary', !!CR.flip);
+      c.height = Math.round(c.width * v.videoHeight / v.videoWidth); g.drawImage(v, 0, 0, c.width, c.height);
       for (const k in L) { const r = L[k]; g.lineWidth = 2;
         g.strokeStyle = '#2fe08f'; g.strokeRect(r.x * c.width - 2, r.y * c.height - 2, r.w * c.width + 4, r.h * c.height + 4);
         if (r.lb) { g.strokeStyle = '#FDD023'; g.strokeRect(r.lb.x * c.width, r.lb.y * c.height, r.lb.w * c.width, r.lb.h * c.height); } }
@@ -1491,8 +1495,7 @@
   $('trUse').onclick = () => { S.trDev = $('sTrDev').value; S.source = 'screen'; save(); $('sSource').value = 'screen'; applySource(); };
   $('trShare').onclick = () => screenSrc.share();
   $('trFind').onclick = () => screenSrc.refind();
-  $('trFlip').onclick = () => { if (window.CageReader) { CageReader.setFlip(!CageReader.flip); $('trFlip').classList.toggle('primary', CageReader.flip); } };
-  if (window.CageReader && CageReader.flip) $('trFlip').classList.add('primary');
+
   $('trStop').onclick = () => { screenSrc.stop(); if (S.source === 'screen') { S.source = 'off'; save(); $('sSource').value = 'off'; applySource(); } };
   navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', listDevices);
 

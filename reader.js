@@ -45,7 +45,8 @@
     raw: {}, hist: {}, count: { p: 0, h: 0 }, sentSpeed: null, sentEV: null, cv: document.createElement('canvas'), cc: null, wFull: null, wNum: null, run: 0, miss: 0, last: {}, prev: {}, sent: { p: '', h: '' },
   };
   R.vid.muted = true; R.vid.playsInline = true; R.cc = R.cv.getContext('2d', { willReadFrequently: true });
-  try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); R.flip = localStorage.getItem('tmFlip') === '1'; R.manualFlip = localStorage.getItem('tmFlipManual') === '1'; } catch (e) {}
+  try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); localStorage.removeItem('tmFlip'); localStorage.removeItem('tmFlipManual'); } catch (e) {}
+  R.flip = false;
   R.setFlip = on => { R.flip = !!on; R.manualFlip = true; try { localStorage.setItem('tmFlip', on ? '1' : ''); localStorage.setItem('tmFlipManual', '1'); } catch (e) {} R.layout = null; R.hist = {}; };
   const saveLayout = () => { try { localStorage.setItem('tmLayout', JSON.stringify(R.layout)); } catch (e) {} };
 
@@ -207,11 +208,7 @@
       try {
         if (!R.vid.videoWidth) { R.state = 'waiting'; await new Promise(r => setTimeout(r, 400)); continue; }
         if (!R.layout || !R.layout.fields) {
-          let ok = false;
-          for (const fl of (R.manualFlip ? [R.flip] : [R.flip, !R.flip])) {   // maybe the camera mirrors the picture: test it the other way round too (behind the scenes)
-            if (await locate(fl)) { ok = true; if (fl !== R.flip) { R.flip = fl; try { localStorage.setItem('tmFlip', fl ? '1' : ''); } catch (e) {} } break; }
-          }
-          if (!ok) await new Promise(r => setTimeout(r, 1500));
+          if (!(await locate(false))) await new Promise(r => setTimeout(r, 1500));
           continue;
         }
         R.state = 'reading'; await readPass();
