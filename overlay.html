@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cage Delay Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: broadcast overlay — the cage video is the show, numbers ride on top
+   IDEA: Pitch Board concept C (full-screen overlay) with LSU purple panels and the Powerhouse bar
+   PICTURE: the delayed camera, edge to edge behind everything
+   COLOUR and TYPE: LSU purple #3F1A70 headers on dark glass, gold #FDD023; Barlow Condensed numerals, Inter labels
+   LAYOUT: 1920x1080 stage; panels top-left/right at 96px, cards bottom corners, Powerhouse footer */
+:root{color-scheme:dark;--gold:#FDD023;--purple:#3F1A70;--glass:rgba(18,10,32,.82);--edge:rgba(255,255,255,.14);--lav:#A99FBF;--soft:#CFC4E6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%);overflow:hidden;background:radial-gradient(110% 85% at 50% 38%,#34452F 0%,#1D271B 45%,#0A0D09 100%)}
+#mid{position:absolute;left:0;top:0;right:0;bottom:110px}
+#out{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.pill{display:inline-flex;align-items:center;gap:10px;background:rgba(12,8,20,.72);border-radius:6px;padding:8px 14px;font:700 15px Inter,sans-serif;letter-spacing:2px}
+#hdr{position:absolute;left:40px;right:40px;top:36px;display:flex;justify-content:space-between;pointer-events:none}
+.rec{width:10px;height:10px;border-radius:50%;background:#E63C3C}
+#led{width:10px;height:10px;border-radius:50%;background:#777}
+.panel{position:absolute;top:88px;width:420px;background:var(--glass);border:1px solid var(--edge);border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45);transition:opacity .3s}
+.pl{left:32px;transform-origin:top left}.pr{right:32px;transform-origin:top right}
+.panel,.card{transform:scale(var(--k,.75))}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;background:rgba(63,26,112,.92)}
+.ph .k{font:700 14px Inter,sans-serif;letter-spacing:3px;color:var(--gold);white-space:nowrap}
+.pty{display:inline-flex;align-items:center;gap:8px;font:800 26px/1 'Barlow Condensed',sans-serif;letter-spacing:2px;min-width:0;flex:1;justify-content:flex-end}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:#777}
+.tag{font:700 14px Inter,sans-serif;letter-spacing:2px;color:#E6DDF5;white-space:nowrap}
+.big{padding:14px 22px 8px;display:flex;align-items:baseline;gap:10px}
+.big b{font:800 120px/1 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden}
+.big i{font:700 24px 'Barlow Condensed',sans-serif;font-style:normal;color:var(--soft);white-space:nowrap}
+.gold{color:var(--gold)}
+.cells{display:grid;border-top:1px solid rgba(255,255,255,.1)}
+.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cells>div{padding:14px 20px;border-right:1px solid rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.1)}
+.c2>div:nth-child(2n),.c3>div:nth-child(3n){border-right:0}
+.c2>div:nth-last-child(-n+2),.c3>div{border-bottom:0}
+.cells span{display:block;font:600 13px Inter,sans-serif;letter-spacing:1.5px;color:var(--lav)}
+.cells b{display:block;font:700 42px/1.1 'Barlow Condensed',sans-serif;white-space:nowrap}
+.card{position:absolute;bottom:134px;width:340px;background:var(--glass);border:1px solid var(--edge);border-radius:14px;padding:16px 18px;display:flex;gap:16px;align-items:center;transition:opacity .3s}
+.cl{left:32px;transform-origin:bottom left}.cr{right:32px;transform-origin:bottom right}
+.ct{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.ct span{font:600 13px Inter,sans-serif;letter-spacing:2px;color:var(--lav)}
+.ct b{font:700 32px/1.05 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden}
+.ct em{font:600 13px Inter,sans-serif;font-style:normal;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#call.k{color:var(--gold)}
+#zone{width:140px;height:166px;flex:none;margin:-4px -6px -4px -8px}
+body.nopanels .panel,body.nopanels .card{opacity:0}
+#msg{position:absolute;left:480px;right:480px;top:96px;bottom:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font:700 26px Inter,sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none}
+#msg small{font:600 20px Inter,sans-serif;letter-spacing:.5px;color:rgba(255,255,255,.75);line-height:1.5}
+#msg code{color:var(--gold);font:700 21px Inter,sans-serif;letter-spacing:.3px}
+#qr{background:#fff;padding:10px;border-radius:10px;line-height:0}#qr svg{width:230px;height:230px}
+#prog{width:420px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}#prog i{display:block;height:100%;width:0;background:var(--gold)}
+#live{position:absolute;left:768px;bottom:130px;width:384px;height:216px;border:3px solid #fff;border-radius:6px;background:#000;display:none}
+#liveL{position:absolute;left:780px;bottom:318px;font:800 14px Inter,sans-serif;letter-spacing:2px;background:#E63C3C;padding:4px 8px;border-radius:3px;display:none}
+footer{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(180deg,rgba(63,26,112,.95),rgba(41,16,79,.98));display:flex;align-items:center;justify-content:space-between;padding:0 40px}
+footer .fl{font:700 14px Inter,sans-serif;letter-spacing:3px;color:var(--gold);width:360px}
+footer img{height:70px;width:auto}
+footer .fr{width:360px;text-align:right;font:700 34px 'Barlow Condensed',sans-serif;letter-spacing:2px;color:#D7CFEA;font-variant-numeric:tabular-nums}
+.pop{animation:pop .5s ease-out}@keyframes pop{0%{filter:brightness(1.8)}100%{filter:none}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+#ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(1000px,calc(100vw - 24px));background:rgba(22,10,42,.95);border:1px solid #5B2E9A;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;font:600 15px Inter,sans-serif;transition:opacity .3s;z-index:5;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#ctl.hide{opacity:0;pointer-events:none}
+.g{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.g>label{color:#B8A8DA;font-weight:700}
+.seg{display:flex;border:1px solid #5B2E9A;border-radius:8px;overflow:hidden}
+button{font:700 15px Inter,sans-serif;color:#fff;background:#2A1550;border:0;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#3F1A70}button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button[aria-pressed=true]{background:var(--gold);color:#1A0B33}button:disabled{opacity:.4;cursor:not-allowed}
+.btn{border-radius:8px;border:1px solid #5B2E9A}
+input[type=range]{width:140px;accent-color:var(--gold)}
+input[type=number]{width:72px;font:600 16px Inter,sans-serif;background:#0C0618;color:#fff;border:1px solid #5B2E9A;border-radius:8px;min-height:44px;padding:0 8px}
+output{font-variant-numeric:tabular-nums;min-width:52px;font-weight:800;color:var(--gold)}
+.note{flex-basis:100%;color:#9B8BC0;font-size:13px;font-weight:500}
+</style>
+</head>
+<body>
+<div id="stage">
+  <section id="mid"><canvas id="out" width="1280" height="720"></canvas></section>
+  <canvas id="live" width="384" height="216"></canvas><div id="liveL">LIVE</div>
+  <div id="msg"></div>
+  <div id="hdr"><span class="pill"><i class="rec"></i><span id="rep">REPLAY · 2.5s</span></span><span style="display:flex;gap:12px"><span class="pill" id="tmP" style="display:none"><i id="tmLed" class="rec" style="background:#777"></i><span id="tmT">TRACKMAN</span></span><span class="pill" id="src"><i id="led"></i><span id="srcT">NO CAMERA</span></span></span></div>
+
+  <div class="panel pl">
+    <div class="ph"><span class="k" id="pn">PITCH</span><span class="pty"><i class="dot" id="pdot"></i><span id="pt" class="fit">––</span></span></div>
+    <div class="big" id="pvB"><b id="pv" class="gold">––</b><i>MPH</i></div>
+    <div class="cells c2" id="pCells" style="display:none">
+      <div><span id="pEffL">EFF. VELO</span><b id="pEff">––</b></div><div><span>SPIN · RPM</span><b id="pSpin">––</b></div>
+      <div><span>IVB · IN</span><b id="pIvb">––</b></div><div><span>HB · IN</span><b id="pHb">––</b></div>
+    </div>
+  </div>
+
+  <div class="panel pr">
+    <div class="ph"><span class="k">BALL IN PLAY</span><span class="tag" id="htag"></span></div>
+    <div class="big" id="evB"><b id="ev">––</b><i>MPH EV</i></div>
+    <div class="cells c3"><div><span>LAUNCH</span><b id="la">––</b></div><div><span>DIST · FT</span><b id="dist">––</b></div><div><span>SPRAY</span><b id="sp">––</b></div></div>
+  </div>
+
+  <div class="card cl"><svg id="zone" viewBox="0 0 140 166"></svg>
+    <div class="ct"><span>LOCATION</span><b id="call">––</b><em id="zsub">2027 ABS</em></div></div>
+
+  <div class="card cr"><svg id="cpSvg" style="flex:none" width="104" height="130" viewBox="0 0 96 120"><line x1="0" y1="62" x2="96" y2="62" stroke="#FDD023" stroke-width="2"/><polygon points="13,64 83,64 83,93 48,118 13,93" fill="#F4F4F4"/><circle id="cpd" cx="48" cy="40" r="9" fill="#D7281C" stroke="#fff" stroke-width="2" opacity="0"/></svg>
+    <div class="ct"><span id="cpL">CONTACT</span><b id="cp" class="fit">––</b><em id="sess">0 swings</em></div></div>
+
+  <footer><span class="fl">ALEX BOX STADIUM · HITTING LAB</span><img src="powerhouse.png" alt="The Powerhouse"><span class="fr" id="clock">––</span></footer>
+</div>
+
+<div id="ctl">
+  <div class="g"><label>Video</label><div class="seg" role="group" aria-label="Video source">
+    <button id="bIpad" data-s="ipad">iPad</button><button id="bCam" data-s="cam">This computer</button><button id="bDemo" data-s="demo">Demo</button></div></div>
+  <div class="g"><label for="dly">Delay</label><button class="btn" id="dm" aria-label="Less delay">−</button><input type="range" id="dly" min="0.5" max="10" step="0.5"><button class="btn" id="dp" aria-label="More delay">+</button><output id="dlyV">2.5 s</output></div>
+  <div class="g"><label>Data</label><div class="seg" role="group" aria-label="Data timing"><button id="dmLive" data-m="live">Live</button><button id="dmSync" data-m="sync">Sync to video</button></div><label for="syn">Offset</label><input type="range" id="syn" min="-500" max="500" step="10"><output id="synV">0 ms</output></div>
+  <div class="g"><label for="zm2">View zoom</label><input type="range" id="zm2" min="1" max="4" step="0.1"><output id="zmV">1.0×</output><button class="btn" id="bFlip" aria-pressed="false">Mirror</button><button class="btn" id="bView">Reset view</button></div>
+  <div class="g"><label for="hgt">Hitter height (in)</label><input type="number" id="hgt" min="60" max="82" step="1"></div>
+  <div class="g"><label for="psz" style="color:#B8A8DA;font-weight:700">Panel size</label><input type="range" id="psz" min="0.5" max="1" step="0.05"><output id="pszV">75%</output><button class="btn" id="bPan" aria-pressed="true">Data panels</button><button class="btn" id="bLive" aria-pressed="false">Live inset</button><button class="btn" id="bTest">Test swing</button><button class="btn" id="bFs">Full screen</button></div>
+  <div class="g"><label for="relay">TrackMan relay</label><input id="relay" type="url" placeholder="https://lsu-cage-relay….workers.dev" style="width:300px;font:600 15px Inter,sans-serif;background:#0C0618;color:#fff;border:1px solid #5B2E9A;border-radius:8px;min-height:44px;padding:0 10px"><button class="btn" id="bRelay">Connect</button>
+    <label for="units">Units</label><select id="units" style="font:600 15px Inter,sans-serif;background:#0C0618;color:#fff;border:1px solid #5B2E9A;border-radius:8px;min-height:44px;padding:0 8px"><option value="auto">Auto</option><option value="imperial">Imperial</option><option value="metric">Metric</option></select>
+    <button class="btn" id="bSide" aria-pressed="false">Flip location</button></div>
+  <div class="note" id="note">Keys: ← → delay · + − zoom · drag or scroll the video to pan and zoom · M mirror · 0 reset · P panels · L live inset · T test swing · F full screen. Controls hide after a few seconds; move the mouse to bring them back.</div>
+</div>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),out=$('out'),octx=out.getContext('2d'),msg=$('msg');
+
+/* ---------- settings ---------- */
+const S={delay:2.5,sync:0,height:72,live:false,source:'demo',zoom:1,px:0,py:0,flip:false,panels:true,psize:0.75,relay:'',units:'auto',sideFlip:false,dataMode:'live'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('cageBoard')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('cageBoard',JSON.stringify(S))}catch(e){}};
+const MAXD=10;
+
+/* ---------- Hitting Lab conventions: pitch colours + 2027 zone ---------- */
+const PCOL={fastball:'#E63C3C',fourseam:'#E63C3C',sinker:'#F58C28',cutter:'#961E3C',slider:'#F0C828',sweeper:'#C8E614',curveball:'#28A0E6',knucklecurve:'#28A0E6',slurve:'#28B4C8',changeup:'#3CC846',splitter:'#3CC896'};
+const pcol=t=>PCOL[String(t||'').toLowerCase().replace(/[\s_-]/g,'')]||'#C8C8C8';
+const BALL_R=1.45/12;
+const zoneBox=()=>{const h=+S.height;return h>=48&&h<=90?{half:9.5/12,bot:0.24*h/12,top:0.56*h/12}:{half:0.83,bot:1.38,top:3.62}};
+
+/* ---------- fit 1920x1080 stage to the screen ---------- */
+const fit=()=>{const k=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${k})`};
+addEventListener('resize',fit);fit();
+
+/* ---------- delay line: encode every frame, decode it N seconds later ---------- */
+class Delay{
+  constructor(){this.bmps=[];this.chunks=[];this.reset()}
+  reset(){
+    for(const k of ['enc','dec'])try{this[k]&&this[k].state!=='closed'&&this[k].close()}catch(e){}
+    this.enc=this.dec=null;this.chunks=[];this.ptr=0;this.need=true;this.lastKey=0;this.lastTs=-1;this.size=null;this.setting=false;this.srcW=this.srcH=0;this.wc=false;
+    for(const b of this.bmps)b.bmp.close();this.bmps=[];
+    if(this.frame){this.frame.close();this.frame=null}this.fresh=false;this.shown=false;
+  }
+  oldest(){const a=this.wc?this.chunks:this.bmps;return a.length?a[0].ts:null}
+  async setup(w,h){
+    let sc=Math.min(1,1280/w);let W=Math.round(w*sc/2)*2,H=Math.round(h*sc/2)*2;
+    this.wc=false;
+    if(window.VideoEncoder&&window.VideoDecoder&&window.VideoFrame){
+      for(const codec of ['avc1.640028','avc1.42E028','vp8']){
+        const ec={codec,width:W,height:H,bitrate:8e6,framerate:60,latencyMode:'realtime'};if(codec.startsWith('avc'))ec.avc={format:'annexb'};
+        const dc={codec,codedWidth:W,codedHeight:H};
+        try{const a=await VideoEncoder.isConfigSupported(ec),b=await VideoDecoder.isConfigSupported(dc);if(a.supported&&b.supported){this.ec=ec;this.dc=dc;this.wc=true;break}}catch(e){}
+      }
+    }
+    if(!this.wc){sc=Math.min(1,854/w);W=Math.round(w*sc/2)*2;H=Math.round(h*sc/2)*2}
+    this.cap=document.createElement('canvas');this.cap.width=W;this.cap.height=H;this.cctx=this.cap.getContext('2d');this.size=[W,H];
+    if(this.wc){
+      this.enc=new VideoEncoder({output:c=>this.chunks.push({ts:c.timestamp/1000,key:c.type==='key',c}),error:e=>{console.warn('encoder',e);this.toBitmaps()}});
+      this.enc.configure(this.ec);
+      this.dec=new VideoDecoder({output:f=>{if(this.frame)this.frame.close();this.frame=f;this.fresh=true},error:e=>{console.warn('decoder',e);this.need=true}});
+    }
+  }
+  toBitmaps(){this.wc=false;this.chunks=[];this.size=null;this.srcW=0}
+  capture(src,w,h,now){
+    if(!w||!h||this.setting)return;
+    if(!this.size||w!==this.srcW||h!==this.srcH){this.reset();this.srcW=w;this.srcH=h;this.setting=true;this.setup(w,h).finally(()=>{this.setting=false});return}
+    const [W,H]=this.size;this.cctx.drawImage(src,0,0,W,H);
+    if(this.wc){
+      if(this.enc.state!=='configured'||this.enc.encodeQueueSize>8)return;
+      const f=new VideoFrame(this.cap,{timestamp:Math.round(now*1000)});const key=now-this.lastKey>1000;if(key)this.lastKey=now;
+      try{this.enc.encode(f,{keyFrame:key})}catch(e){console.warn(e)}f.close();
+    }else{
+      if(now-(this.lastCap||0)<30)return;this.lastCap=now;
+      createImageBitmap(this.cap).then(b=>this.bmps.push({ts:now,bmp:b})).catch(()=>{});
+    }
+  }
+  render(now){
+    const target=now-S.delay*1000;let ok=false;
+    if(this.wc&&this.dec){
+      if(this.need||target<this.lastTs-5){
+        let i=-1;for(let j=0;j<this.chunks.length&&this.chunks[j].ts<=target;j++)if(this.chunks[j].key)i=j;
+        if(i>=0){try{this.dec.reset();this.dec.configure(this.dc);this.ptr=i;this.need=false;this.lastTs=-1}catch(e){console.warn(e)}}
+      }
+      if(!this.need){
+        while(this.ptr<this.chunks.length&&this.chunks[this.ptr].ts<=target&&this.dec.decodeQueueSize<24){const c=this.chunks[this.ptr++];try{this.dec.decode(c.c)}catch(e){this.need=true;break}this.lastTs=c.ts}
+      }
+      if(this.frame&&this.fresh){this.draw(this.frame,this.frame.displayWidth,this.frame.displayHeight);this.fresh=false}
+      ok=this.shown&&!this.need&&this.lastTs>0;
+      const cut=now-(MAXD+1.5)*1000;let k=0;for(let j=0;j<this.ptr&&this.chunks[j].ts<cut;j++)if(this.chunks[j].key)k=j;
+      if(k>0){this.chunks.splice(0,k);this.ptr-=k}
+    }else if(this.bmps.length){
+      let pick=-1;for(let j=0;j<this.bmps.length&&this.bmps[j].ts<=target;j++)pick=j;
+      if(pick>=0&&pick!==this.lastPick){const b=this.bmps[pick].bmp;this.draw(b,b.width,b.height);this.lastPick=pick}
+      ok=pick>=0;
+      const cut=now-(MAXD+1.5)*1000;let k=0;while(k<this.bmps.length-1&&this.bmps[k].ts<cut&&k<pick){this.bmps[k].bmp.close();k++}
+      if(k){this.bmps.splice(0,k);this.lastPick=-1}
+    }
+    return ok;
+  }
+  draw(img,w,h){
+    if(out.width!==w||out.height!==h){out.width=w;out.height=h}
+    const z=Math.max(1,S.zoom),sw=w/z,sh=h/z,sx=(w-sw)/2*(1+S.px),sy=(h-sh)/2*(1+S.py);
+    octx.setTransform(S.flip?-1:1,0,0,1,S.flip?w:0,0);octx.drawImage(img,sx,sy,sw,sh,0,0,w,h);octx.setTransform(1,0,0,1,0,0);this.shown=true}
+}
+const D=new Delay();
+
+/* ---------- demo source: a synthetic cage with a running clock ---------- */
+const demo={cv:document.createElement('canvas'),t0:performance.now(),n:-1,cur:null};
+demo.cv.width=1280;demo.cv.height=720;demo.ctx=demo.cv.getContext('2d');
+const TYPES=[['Fastball',88,4],['Sinker',87,3],['Slider',79,4],['Changeup',80,3],['Curveball',74,4]];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function newPitch(){
+  const [type,v,s]=TYPES[Math.floor(Math.random()*TYPES.length)];
+  const z=zoneBox(),velo=+(v+rnd(-s,s)).toFixed(1);
+  const p={eff:+(velo+rnd(-0.6,1.2)).toFixed(1),spin:Math.round(type==='Changeup'?rnd(1500,1900):type==='Curveball'?rnd(2400,2800):rnd(2000,2450)),ivb:+(type==='Fastball'?rnd(14,19):type==='Sinker'?rnd(4,10):type==='Changeup'?rnd(3,9):type==='Slider'?rnd(-2,4):rnd(-14,-6)).toFixed(1),hb:+(type==='Slider'?rnd(-8,-2):type==='Curveball'?rnd(-10,-4):rnd(8,17)).toFixed(1),type,velo,px:+rnd(-1.15,1.15).toFixed(2),pz:+rnd(z.bot-0.45,z.top+0.4).toFixed(2),flight:60.5/(velo*1.4667)*1000*0.95};
+  const inZ=Math.abs(p.px)<=z.half+BALL_R&&p.pz>=z.bot-BALL_R&&p.pz<=z.top+BALL_R;
+  p.hit=Math.random()<(inZ?0.8:0.35);
+  if(p.hit){const ev=rnd(72,108),la=rnd(-12,38);p.ev=+ev.toFixed(1);p.la=Math.round(la);p.sp=Math.round(rnd(-38,38));
+    p.dist=Math.max(8,Math.round(la<5?ev*1.1:ev*3.6*Math.sin(Math.min(la,45)*Math.PI/90)*1.55+40));p.cp=+rnd(-3,11).toFixed(1)}
+  return p;
+}
+function demoStep(now){
+  const P=4200,t=now-demo.t0,n=Math.floor(t/P),ph=t-n*P,rel=1400;
+  if(n!==demo.n){demo.n=n;demo.cur=newPitch();demo.sent=false}
+  const p=demo.cur,cross=rel+p.flight,c=demo.ctx,W=1280,H=720;
+  if(!demo.sent&&ph>=cross&&!(typeof tmState!=='undefined'&&tmState==='live'&&(demo.sent=true))){demo.sent=true;const at=demo.t0+n*P+cross;
+    addEvent({demo:true,type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz,eff:p.eff,spin:p.spin,ivb:p.ivb,hb:p.hb},at);
+    if(p.hit)addEvent({demo:true,type:'hit',ev:p.ev,la:p.la,dist:p.dist,spray:p.sp,contact:p.cp},at+5)}
+  // scene
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0f1a12');g.addColorStop(1,'#1d2b1c');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=1;c.beginPath();for(let x=-H;x<W;x+=34){c.moveTo(x,0);c.lineTo(x+H,H);c.moveTo(x+H,0);c.lineTo(x,H)}c.stroke();
+  c.fillStyle='#2f6b34';c.fillRect(0,600,W,120);c.fillStyle='#24552a';for(let x=0;x<W;x+=80)c.fillRect(x,600,40,120);
+  c.fillStyle='#3a3f46';c.fillRect(70,430,110,170);c.fillStyle='#22262b';c.beginPath();c.arc(150,450,34,0,7);c.fill();
+  c.fillStyle='#eee';c.fillRect(860,598,90,8);
+  const zy=v=>600-v*85,hx=930,hy=420;
+  let a;const sw0=cross-170,sw1=cross+230;
+  if(ph<sw0)a=-0.9;else if(ph<sw1)a=-0.9-((ph-sw0)/(sw1-sw0))*(Math.PI+1.1);else a=-0.9-(Math.PI+1.1);
+  if(!p.hit&&ph>=sw0)a=-0.9-Math.min(1,(ph-sw0)/(sw1-sw0))*(Math.PI+1.1);
+  c.fillStyle='#d9d4c7';c.fillRect(985,450,34,150);c.fillRect(965,520,22,80);
+  c.fillStyle='#5B2E9A';c.fillRect(968,330,60,130);c.fillStyle='#FDD023';c.beginPath();c.arc(998,305,30,0,7);c.fill();
+  c.strokeStyle='#c8a06a';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+175*Math.cos(a),hy+175*Math.sin(a));c.stroke();
+  c.strokeStyle='#e8e0d0';c.lineWidth=14;c.beginPath();c.moveTo(985,360);c.lineTo(hx,hy);c.stroke();
+  let bx=null,by=null;
+  if(ph>=rel&&ph<cross){const k=(ph-rel)/p.flight;bx=160+k*(870-160);by=455+k*(zy(p.pz)-455)}
+  else if(ph>=cross&&ph<cross+1100){const k=(ph-cross)/1000;
+    if(p.hit){const s=p.ev*9;bx=870-k*s*Math.cos(p.la*Math.PI/180);by=zy(p.pz)-k*s*Math.sin(p.la*Math.PI/180)+k*k*260}
+    else{bx=870+k*500;by=zy(p.pz)+k*120}}
+  if(bx!==null&&bx>-20&&bx<W+20&&by<700){c.fillStyle='#fff';c.beginPath();c.arc(bx,by,9,0,7);c.fill()}
+  const d=new Date();c.fillStyle='rgba(0,0,0,.55)';c.fillRect(W/2-150,150,300,84);c.fillStyle='#fff';c.font='700 34px Inter, sans-serif';c.textAlign='center';
+  c.fillText(d.toLocaleTimeString([],{hour12:false})+'.'+String(Math.floor(d.getMilliseconds()/100)),W/2,200);
+  c.font='800 13px Inter, sans-serif';c.fillStyle='rgba(255,255,255,.7)';c.fillText('DEMO CAMERA · CLOCK BURNED IN',W/2,224);c.textAlign='left';
+}
+
+/* ---------- data events, held until the delayed video reaches them ---------- */
+const Q=[],hist=[],sess={n:0,sum:0,max:0};let pitchN=0;
+function addEvent(e,at){if(S.dataMode==='live'&&!e.demo){setTimeout(()=>apply(e),Math.max(0,S.sync));return}e.t=at??performance.now();Q.push(e);Q.sort((a,b)=>a.t-b.t)}
+const fmt=(v,d=1)=>v==null||isNaN(v)?'––':(+v).toFixed(d);
+const fitT=(el,max)=>{let s=max;el.style.fontSize=s+"px";while(el.scrollWidth>el.clientWidth+1&&s>20){s-=4;el.style.fontSize=s+"px"}};
+const pop=el=>{el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')};
+function apply(e){
+  if(e.type==='pitch'){
+    $('pv').textContent=fmt(e.velo);fitT($('pv'),120);pitchN++;$('pn').textContent='PITCH '+pitchN;pop($('pvB'));
+    $('pt').textContent=(e.ptype||(e.src==='tm'?'TRACKMAN':'––')).toUpperCase();$('pdot').style.background=pcol(e.ptype);$('pt').style.color=pcol(e.ptype);fitT($('pt'),26);
+    const useExt=e.eff==null&&e.ext!=null;$('pEffL').textContent=useExt?'EXTENSION · FT':'EFF. VELO';
+    const ex=[['pEff',useExt?e.ext:e.eff,1],['pSpin',e.spin,0],['pIvb',e.ivb,1],['pHb',e.hb,1]];ex.forEach(([id,v,d])=>$(id).textContent=v==null?'––':fmt(v,d));$('pCells').style.display=ex.some(x=>x[1]!=null)?'':'none';
+    if(e.px!=null&&e.pz!=null){hist.push({px:+e.px,pz:+e.pz,c:pcol(e.ptype)});if(hist.length>6)hist.shift()}
+    drawZone(e);
+  }else if(e.type==='hit'){
+    $('ev').textContent=fmt(e.ev);fitT($('ev'),120);
+    $('htag').textContent=e.ev>=95?'HARD-HIT':e.la==null?'':e.la<10?'GROUND BALL':e.la<25?'LINE DRIVE':e.la<50?'FLY BALL':'POP UP';pop($('evB'));
+    $('dist').textContent=e.dist!=null?Math.round(e.dist):'––';
+    $('la').textContent=e.la!=null?Math.round(e.la)+'°':'––';
+    $('sp').textContent=e.spray!=null?Math.abs(Math.round(e.spray))+'° '+(e.spray<0?'L':e.spray>0?'R':''):'––';
+    const cp=e.contact,hs=cp==null&&e.hspin!=null;$('cpL').textContent=hs?'HIT SPIN':'CONTACT';$('cpSvg').style.display=hs?'none':'';
+    if(hs){$('cp').textContent=Math.round(e.hspin)+' RPM';fitT($('cp'),32)}else $('cp').textContent=cp!=null?(cp>=0?'+':'')+fmt(cp)+'" '+(cp>=0?'FRONT':'DEEP'):'––';fitT($('cp'),32);
+    const dot=$('cpd');if(cp!=null){dot.setAttribute('cy',Math.max(10,Math.min(110,62-cp*2.6)));dot.setAttribute('opacity',1)}
+    if(e.ev!=null){sess.n++;sess.sum+=+e.ev;sess.max=Math.max(sess.max,+e.ev);$('sess').textContent=sess.n+' swings · avg '+fmt(sess.sum/sess.n)+' · max '+fmt(sess.max)}
+  }
+}
+function drawZone(e){
+  // Pitch Board concept C zone: 104x130 white box, 3x3 grid, one 20px dot in the pitch colour
+  const z=zoneBox(),M=18,BW=104,BH=130,W=BW+2*M,H=BH+2*M;
+  const X=v=>M+(v+z.half)/(2*z.half)*BW,Y=v=>M+(z.top-v)/(z.top-z.bot)*BH,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  let s=`<rect x="${M+1}" y="${M+1}" width="${BW-2}" height="${BH-2}" fill="rgba(0,0,0,.25)" stroke="#fff" stroke-width="2"/>`;
+  for(let k=1;k<3;k++){const gx=M+k*BW/3,gy=M+k*BH/3;s+=`<line x1="${gx}" y1="${M+2}" x2="${gx}" y2="${M+BH-2}" stroke="#555"/><line x1="${M+2}" y1="${gy}" x2="${M+BW-2}" y2="${gy}" stroke="#555"/>`}
+  const p=hist[hist.length-1];
+  if(p)s+=`<circle cx="${cl(X(p.px),10,W-10)}" cy="${cl(Y(p.pz),10,H-10)}" r="9" fill="${p.c}" stroke="#fff" stroke-width="2"/>`;
+  const zs=$('zone');zs.setAttribute('viewBox',`0 0 ${W} ${H}`);zs.innerHTML=s;
+  const hh=+S.height;$('zsub').textContent=hh>=48&&hh<=90?`2027 ABS · ${Math.floor(hh/12)}'${hh%12}"`:'Standard zone';
+  const call=$('call');
+  if(e&&e.px!=null&&e.pz!=null){const k=Math.abs(e.px)<=z.half+BALL_R&&e.pz>=z.bot-BALL_R&&e.pz<=z.top+BALL_R;call.textContent=k?'IN ZONE':'OUT OF ZONE';call.className=k?'k':'';fitT(call,32)}
+}
+drawZone();
+
+/* ---------- video sources ---------- */
+const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.autoplay=true;
+let kit=null,camStream=null,pc=null,ipadState='waiting',peer=null,hosted=false,curCall=null,peerTries=0;
+function useIpadTrack(t){if(!t)return;ipadState='live';if(S.source==='ipad'||S.source==='demo'){S.source='ipad';save();D.reset();vid.srcObject=new MediaStream([t]);vid.play().catch(()=>{});syncButtons()}}
+function ipadTrack(){const x=pc||(curCall&&curCall.peerConnection);if(!x)return null;const r=x.getReceivers().find(r=>r.track&&r.track.kind==='video');return r?r.track:null}
+function hookVideo(){
+  const cb=()=>{if(S.source!=='demo'&&vid.videoWidth)D.capture(vid,vid.videoWidth,vid.videoHeight,performance.now());vid.requestVideoFrameCallback(cb)};
+  if('requestVideoFrameCallback' in vid)vid.requestVideoFrameCallback(cb);else vid._raf=true;
+}
+hookVideo();
+async function setSource(s){
+  S.source=s;save();D.reset();
+  if(camStream&&s!=='cam'){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+  if(s==='cam'){try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}},audio:false});vid.srcObject=camStream;vid.play().catch(()=>{})}catch(e){S.source='demo';flash(location.protocol==='file:'?'Allow the camera in the bar at the top of the browser, then click This computer again.':'The camera is blocked on this page. Download board.html, open the file in Chrome, and click This computer.')}}
+  if(s==='ipad'){const t=ipadTrack();if(t){vid.srcObject=new MediaStream([t]);vid.play().catch(()=>{})}else vid.srcObject=null}
+  if(s==='demo'){vid.srcObject=null}
+  syncButtons();
+}
+function syncButtons(){
+  for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',b.dataset.s===S.source);
+  $('bIpad').disabled=!(kit||hosted);
+  $('note').textContent=hosted?'Keys: ← → delay · L live inset · T test swing · F full screen. iPad link: '+camURL():kit?'Keys: ← → delay · L live inset · T test swing · F full screen. On the iPad open '+camURL()+' and tap Start.'
+    :'No server running: Demo and This computer work here (open the board as a downloaded file for the webcam). The iPad needs the cage-computer kit. Keys: ← → delay · L live · T test · F full screen.';
+}
+const camURL=()=>kit?`https://${(kit.ips&&kit.ips[0])||'<this computer>'}:${kit.https}/camera`:hosted?new URL('camera.html',location.href).href.split('#')[0]+'#'+S.code:'';
+let flashT=0,flashM='';const flash=m=>{flashM=m;flashT=performance.now()+4000};
+
+/* ---------- kit link: long-poll signalling + data relay ---------- */
+const send=(to,m)=>fetch('/kit/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({to,from:'board'},m))}).catch(()=>{});
+const iceDone=p=>new Promise(res=>{if(p.iceGatheringState==='complete')return res();const t=setTimeout(res,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);res()}})});
+async function onOffer(m){
+  try{if(pc)pc.close()}catch(e){}
+  pc=new RTCPeerConnection({iceServers:[]});ipadState='connecting';
+  pc.ontrack=ev=>{if(ev.track.kind==='video')useIpadTrack(ev.track)};
+  pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected')ipadState='live';else if(s==='failed'||s==='disconnected'||s==='closed')ipadState='lost'};
+  await pc.setRemoteDescription({type:'offer',sdp:m.sdp});await pc.setLocalDescription(await pc.createAnswer());await iceDone(pc);
+  send(m.from||'camera',{kind:'answer',sdp:pc.localDescription.sdp});
+}
+async function poll(){
+  for(;;){
+    try{const r=await fetch('/kit/recv?id=board',{cache:'no-store'});const a=await r.json();
+      for(const m of a){if(m.kind==='offer')onOffer(m).catch(e=>console.warn(e));else if(m.kind==='data'){const e=m.event||{};if(e.type)addEvent(e)}}
+    }catch(e){await new Promise(r=>setTimeout(r,2000))}
+  }
+}
+/* ---------- hosted link: PeerJS introduces the iPad, video goes device to device ---------- */
+const PO=()=>{try{return JSON.parse(localStorage.getItem('peerOpts')||'null')||{debug:0}}catch(e){return {debug:0}}};
+function startPeer(){
+  if(kit||!window.Peer||!window.RTCPeerConnection||peerTries>3&&!hosted)return;peerTries++;
+  if(!S.code){S.code=String(Math.floor(1000+Math.random()*9000));save()}
+  try{peer=new Peer('lsu-cage-board-'+S.code,PO())}catch(e){return}
+  peer.on('open',()=>{hosted=true;peerTries=0;if(S.source==='demo'){S.source='ipad';setSource('ipad')}else syncButtons()});
+  peer.on('call',call=>{try{curCall&&curCall!==call&&curCall.close()}catch(e){}curCall=call;ipadState='connecting';call.answer();
+    call.on('stream',st=>useIpadTrack(st.getVideoTracks()[0]));
+    call.on('close',()=>{if(curCall===call)ipadState='lost'});
+    const x=call.peerConnection;if(x)x.addEventListener('connectionstatechange',()=>{const c=x.connectionState;if(c==='connected')ipadState='live';else if(c==='failed'||c==='disconnected')ipadState='lost'})});
+  peer.on('connection',c=>c.on('data',d=>{(Array.isArray(d)?d:[d]).forEach(e=>{if(e&&e.type)addEvent(e)})}));
+  peer.on('disconnected',()=>setTimeout(()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}},2000));
+  peer.on('error',e=>{if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(e.type)){try{peer.destroy()}catch(x){}peer=null;setTimeout(startPeer,5000)}});
+}
+fetch('/kit/ping',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(j&&j.ok){kit=j;if(S.source==='ipad'||S.source==='demo')S.source='ipad';setSource(S.source);poll();send('camera',{kind:'hello'})}else{syncButtons();startPeer()}
+}).catch(()=>{syncButtons();startPeer()});
+
+/* ---------- TrackMan B1 live feed via the relay ---------- */
+let tmWs=null,tmState='off',tmLat=null,tmRetry=0,tmMetric=null;
+function tmConnect(){
+  try{tmWs&&tmWs.close()}catch(e){}tmWs=null;tmLat=null;
+  if(!S.relay){tmState='off';return}
+  let u;try{u=new URL(S.relay)}catch(e){tmState='bad';return}
+  u.protocol=u.protocol==='http:'?'ws:':'wss:';u.pathname=u.pathname.replace(/\/+$/,'')+'/live';u.search='';u.hash='';
+  tmState='connecting';let ws;try{ws=new WebSocket(u.href)}catch(e){tmState='bad';return}tmWs=ws;
+  ws.onopen=()=>{if(tmWs===ws){tmState='live';tmRetry=0}};
+  ws.onmessage=ev=>{if(tmWs!==ws||ev.data==='pong')return;let m;try{m=JSON.parse(ev.data)}catch(e){return}if(m.kind==='tm')onTM(m)};
+  ws.onclose=()=>{if(tmWs!==ws)return;tmState='lost';setTimeout(()=>{if(tmWs===ws)tmConnect()},Math.min(15000,1000*2**(tmRetry++)))};
+}
+setInterval(()=>{if(tmWs&&tmWs.readyState===1)tmWs.send('ping')},25000);
+const num=v=>v==null||v===''||isNaN(+v)?null:+v;
+function onTM(m){
+  const x=m.msg||{};if(m.feed==='session'||!x.Kind)return;
+  const P=x.Pitch||{},H=x.Hit||{},rel=P.Release||{},loc=P.Location||{},mov=P.Movement||{},la=H.Launch||{},land=H.LandingFlat||{};
+  const spd=num(x.Kind==='Pitch'?rel.Speed:la.Speed);
+  let metric=S.units==='metric'?true:S.units==='imperial'?false:tmMetric;
+  if(metric==null&&spd!=null&&x.Kind==='Pitch'){tmMetric=metric=spd<60}
+  if(metric==null)metric=spd!=null&&spd<45;
+  const mph=v=>v==null?null:metric?v*2.23694:v,ft=v=>v==null?null:metric?v*3.28084:v,inch=v=>v==null?null:metric?v/2.54:v;
+  // when it happened: pitch = track start + flight time to the plate; hit = track start
+  let at=Date.parse(x.TrackStartTime||x.Time);if(!isNaN(at)&&x.Kind==='Pitch'&&num(loc.Time)!=null)at+=num(loc.Time)*1000;
+  const arrive=Date.now();if(!isNaN(at)){const l=arrive-at;if(l>-5000&&l<30000)tmLat=tmLat==null?l:tmLat*0.7+l*0.3}else at=arrive;
+  const tPerf=performance.now()-(arrive-at);
+  if(x.Kind==='Pitch'){const side=num(loc.Side);
+    addEvent({src:'tm',type:'pitch',velo:mph(num(rel.Speed)),spin:num(rel.SpinRate),ext:ft(num(rel.Extension)),ivb:inch(num(mov.InducedVertical)),hb:inch(num(mov.Horizontal)),
+      px:side==null?null:ft(side)*(S.sideFlip?1:-1),pz:ft(num(loc.Height))},tPerf)}
+  else if(x.Kind==='Hit'){
+    addEvent({src:'tm',type:'hit',ev:mph(num(la.Speed)),la:num(la.VerticalAngle),spray:num(la.HorizontalAngle),dist:ft(num(land.Distance)),hspin:num(la.SpinRate)},tPerf)}
+}
+
+/* ---------- main loop ---------- */
+const liveC=$('live').getContext('2d');
+function tick(){
+  const now=performance.now();
+  if(S.source==='demo'){demoStep(now);D.capture(demo.cv,1280,720,now)}
+  else if(vid._raf&&vid.videoWidth)D.capture(vid,vid.videoWidth,vid.videoHeight,now);
+  const ok=D.render(now);
+  const play=now-S.delay*1000;while(Q.length&&Q[0].t+S.sync<=play)apply(Q.shift());
+  while(Q.length&&Q[0].t<now-(MAXD+5)*1000)Q.shift();
+  // live inset
+  const srcEl=S.source==='demo'?demo.cv:(vid.videoWidth?vid:null);
+  $('live').style.display=$('liveL').style.display=S.live&&srcEl?'block':'none';
+  if(S.live&&srcEl)liveC.drawImage(srcEl,0,0,384,216);
+  // header + status
+  $('rep').textContent='REPLAY · '+S.delay.toFixed(1)+'s'+(S.zoom>1.01?' · '+S.zoom.toFixed(1)+'×':'')+(S.flip?' · MIRROR':'');
+  const st=S.source==='demo'?['DEMO FEED','#FDD023']:S.source==='cam'?['THIS COMPUTER · CAMERA',camStream?'#3CC846':'#777']:
+    ipadState==='live'?['iPAD · CONNECTED','#3CC846']:ipadState==='lost'?['iPAD · RECONNECTING','#E63C3C']:['iPAD · WAITING','#777'];
+  $('srcT').textContent=st[0];$('led').style.background=st[1];
+  if(tmState==='off')$('tmP').style.display='none';else{$('tmP').style.display='';const lat=tmLat==null?'':' · '+(tmLat/1000).toFixed(1)+'s';
+    const t=tmState==='live'?['TRACKMAN · LIVE'+lat,'#3CC846']:tmState==='connecting'?['TRACKMAN · CONNECTING','#FDD023']:tmState==='bad'?['TRACKMAN · CHECK RELAY ADDRESS','#E63C3C']:['TRACKMAN · RECONNECTING','#E63C3C'];
+    $('tmT').textContent=t[0];$('tmLed').style.background=t[1]}
+  // centre message
+  let h='';
+  if(now<flashT)h=`<div>${flashM}</div>`;
+  else if(S.source==='ipad'&&ipadState!=='live'){
+    if(hosted){let q='';try{const g=qrcode(0,'M');g.addData(camURL());g.make();q=`<div id="qr">${g.createSvgTag({cellSize:6,margin:2,scalable:true})}</div>`}catch(e){}
+      h=`<div>${ipadState==='lost'?'iPAD DROPPED — WAITING FOR IT TO RECONNECT':'WAITING FOR THE iPAD'}</div>${q}<small>Scan with the iPad camera, or open <code>${camURL()}</code> in Safari. Board code <code>${S.code}</code>.</small>`}
+    else h=`<div>WAITING FOR THE iPAD</div><small>On the iPad, open <code>${camURL()}</code> in Safari and tap Start.</small>`}
+  else if(!ok){const o=D.oldest(),got=o==null?0:Math.min(S.delay,(now-o)/1000);h=`<div>BUILDING ${S.delay.toFixed(1)}s DELAY</div><div id="prog"><i style="width:${got/S.delay*100}%"></i></div><small>${got.toFixed(1)} of ${S.delay.toFixed(1)} seconds buffered</small>`}
+  if(msg._h!==h){msg.innerHTML=h;msg._h=h}
+  if(!ok&&!D.shown){octx.fillStyle='#000';octx.fillRect(0,0,out.width,out.height)}
+  $('clock').textContent=new Date().toLocaleTimeString([],{hour12:false});
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------- controls ---------- */
+const dly=$('dly'),syn=$('syn'),hgt=$('hgt');
+const setDelay=v=>{S.delay=Math.max(0.5,Math.min(MAXD,Math.round(v*2)/2));dly.value=S.delay;$('dlyV').textContent=S.delay.toFixed(1)+' s';save()};
+const setSync=v=>{S.sync=+v;syn.value=S.sync;$('synV').textContent=(S.sync>0?'+':'')+S.sync+' ms';save()};
+setDelay(S.delay);setSync(S.sync);hgt.value=S.height;$('bLive').setAttribute('aria-pressed',S.live);
+dly.oninput=()=>setDelay(+dly.value);$('dm').onclick=()=>setDelay(S.delay-0.5);$('dp').onclick=()=>setDelay(S.delay+0.5);
+syn.oninput=()=>setSync(syn.value);
+hgt.onchange=()=>{S.height=+hgt.value||72;save();drawZone()};
+const zm2=$('zm2');
+const setView=(z,px,py)=>{S.zoom=Math.max(1,Math.min(4,Math.round(z*10)/10));const lim=S.zoom>1?1:0;S.px=Math.max(-lim,Math.min(lim,px));S.py=Math.max(-lim,Math.min(lim,py));zm2.value=S.zoom;$('zmV').textContent=S.zoom.toFixed(1)+'×';save()};
+const setFlip=f=>{S.flip=f;$('bFlip').setAttribute('aria-pressed',f);save()};
+setView(S.zoom,S.px,S.py);setFlip(!!S.flip);
+zm2.oninput=()=>setView(+zm2.value,S.px,S.py);
+$('bFlip').onclick=()=>setFlip(!S.flip);$('bView').onclick=()=>setView(1,0,0);
+const mid=$('mid');let drag=null;
+mid.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,px:S.px,py:S.py};mid.setPointerCapture(e.pointerId)});
+mid.addEventListener('pointermove',e=>{if(!drag||S.zoom<=1)return;const r=mid.getBoundingClientRect(),k=S.zoom-1;
+  setView(S.zoom,drag.px-(S.flip?-1:1)*2*(e.clientX-drag.x)/(r.width*k),drag.py-2*(e.clientY-drag.y)/(r.height*k))});
+mid.addEventListener('pointerup',()=>{drag=null});mid.addEventListener('pointercancel',()=>{drag=null});
+mid.addEventListener('wheel',e=>{e.preventDefault();setView(S.zoom*(e.deltaY<0?1.1:1/1.1),S.px,S.py)},{passive:false});
+mid.style.cursor='grab';
+const setPsize=v=>{S.psize=Math.max(.5,Math.min(1,+v));$('stage').style.setProperty('--k',S.psize);$('psz').value=S.psize;$('pszV').textContent=Math.round(S.psize*100)+'%';save()};setPsize(S.psize||.75);$('psz').oninput=()=>setPsize($('psz').value);
+const setPanels=v=>{S.panels=v;save();document.body.classList.toggle('nopanels',!v);$('bPan').setAttribute('aria-pressed',v)};setPanels(S.panels!==false);$('bPan').onclick=()=>setPanels(!S.panels);
+const setMode=m=>{S.dataMode=m;save();$('dmLive').setAttribute('aria-pressed',m==='live');$('dmSync').setAttribute('aria-pressed',m==='sync')};
+setMode(S.dataMode==='sync'?'sync':'live');$('dmLive').onclick=()=>setMode('live');$('dmSync').onclick=()=>setMode('sync');
+$('relay').value=S.relay||'';$('units').value=S.units||'auto';$('bSide').setAttribute('aria-pressed',!!S.sideFlip);
+$('bRelay').onclick=()=>{S.relay=$('relay').value.trim();save();tmMetric=null;tmConnect()};
+$('relay').addEventListener('keydown',e=>{if(e.key==='Enter')$('bRelay').click()});
+$('units').onchange=()=>{S.units=$('units').value;tmMetric=null;save()};
+$('bSide').onclick=()=>{S.sideFlip=!S.sideFlip;save();$('bSide').setAttribute('aria-pressed',S.sideFlip)};
+tmConnect();
+const toggleLive=()=>{S.live=!S.live;save();$('bLive').setAttribute('aria-pressed',S.live)};
+$('bLive').onclick=toggleLive;
+const test=()=>{const p=newPitch(),now=performance.now();addEvent({type:'pitch',velo:p.velo,ptype:p.type,px:p.px,pz:p.pz,eff:p.eff,spin:p.spin,ivb:p.ivb,hb:p.hb},now);addEvent({type:'hit',ev:p.ev||rnd(80,104).toFixed(1),la:p.la??14,dist:p.dist??330,spray:p.sp??-8,contact:p.cp??4.5},now+5)};
+$('bTest').onclick=test;
+const fs=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen()).catch(()=>flash('Full screen isn’t allowed here — use the browser’s own full-screen.'))};
+$('bFs').onclick=fs;
+for(const b of document.querySelectorAll('.seg button'))b.onclick=()=>setSource(b.dataset.s);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight'||e.key==='ArrowUp'){setDelay(S.delay+0.5);e.preventDefault()}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){setDelay(S.delay-0.5);e.preventDefault()}
+  else if(e.key==='+'||e.key==='=')setView(S.zoom+0.2,S.px,S.py);else if(e.key==='-'||e.key==='_')setView(S.zoom-0.2,S.px,S.py);else if(e.key==='0')setView(1,0,0);else if(e.key==='m'||e.key==='M')setFlip(!S.flip);else if(e.key==='p'||e.key==='P')setPanels(!S.panels);
+  else if(e.key==='l'||e.key==='L')toggleLive();else if(e.key==='t'||e.key==='T')test();else if(e.key==='f'||e.key==='F')fs();
+  wake()});
+const ctl=$('ctl');let hideT;const wake=()=>{ctl.classList.remove('hide');clearTimeout(hideT);hideT=setTimeout(()=>{if(!ctl.matches(':hover,:focus-within'))ctl.classList.add('hide')},4000)};
+addEventListener('mousemove',wake);addEventListener('touchstart',wake);wake();
+}
+</script>
+</body>
+</html>
