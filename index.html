@@ -48,7 +48,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Inter,syst
 .ct b{font:700 32px/1.05 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden}
 .ct em{font:600 13px Inter,sans-serif;font-style:normal;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #call.k{color:var(--gold)}
-#zone{width:120px;height:150px;flex:none}
+#zone{width:140px;height:166px;flex:none;margin:-4px -6px -4px -8px}
 body.nopanels .panel,body.nopanels .card{opacity:0}
 #msg{position:absolute;left:480px;right:480px;top:96px;bottom:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font:700 26px Inter,sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none}
 #msg small{font:600 20px Inter,sans-serif;letter-spacing:.5px;color:rgba(255,255,255,.75);line-height:1.5}
@@ -100,7 +100,7 @@ output{font-variant-numeric:tabular-nums;min-width:52px;font-weight:800;color:va
     <div class="cells c3"><div><span>LAUNCH</span><b id="la">––</b></div><div><span>DIST · FT</span><b id="dist">––</b></div><div><span>SPRAY</span><b id="sp">––</b></div></div>
   </div>
 
-  <div class="card cl"><svg id="zone" viewBox="70 60 240 275" preserveAspectRatio="xMidYMid meet"></svg>
+  <div class="card cl"><svg id="zone" viewBox="0 0 140 166"></svg>
     <div class="ct"><span>LOCATION</span><b id="call">––</b><em id="zsub">2027 ABS</em></div></div>
 
   <div class="card cr"><svg style="flex:none" width="104" height="130" viewBox="0 0 96 120"><line x1="0" y1="62" x2="96" y2="62" stroke="#FDD023" stroke-width="2"/><polygon points="13,64 83,64 83,93 48,118 13,93" fill="#F4F4F4"/><circle id="cpd" cx="48" cy="40" r="9" fill="#D7281C" stroke="#fff" stroke-width="2" opacity="0"/></svg>
@@ -287,12 +287,15 @@ function apply(e){
   }
 }
 function drawZone(e){
-  const z=zoneBox(),W=380,H=330,x0=-2,x1=2,y0=0.4,y1=4.6,X=v=>(v-x0)/(x1-x0)*W,Y=v=>H-(v-y0)/(y1-y0)*H,r=X(BALL_R)-X(0);
-  let s=`<rect x="${X(-z.half)}" y="${Y(z.top)}" width="${X(z.half)-X(-z.half)}" height="${Y(z.bot)-Y(z.top)}" fill="#24114A" stroke="#B8A8DA" stroke-width="2"/>`;
-  for(let i=1;i<3;i++){const gx=X(-z.half)+i*(X(z.half)-X(-z.half))/3,gy=Y(z.top)+i*(Y(z.bot)-Y(z.top))/3;s+=`<line x1="${gx}" y1="${Y(z.top)}" x2="${gx}" y2="${Y(z.bot)}" stroke="#3F1A70"/><line x1="${X(-z.half)}" y1="${gy}" x2="${X(z.half)}" y2="${gy}" stroke="#3F1A70"/>`}
-  const ph=17/24;s+=`<polygon points="${X(-ph)},${H-14} ${X(ph)},${H-14} ${X(ph)},${H-8} ${X(0)},${H-2} ${X(-ph)},${H-8}" fill="#F4F4F4"/>`;
-  hist.forEach((p,i)=>{const last=i===hist.length-1;s+=`<circle cx="${X(p.px)}" cy="${Y(p.pz)}" r="${last?r*1.15:r}" fill="${p.c}" opacity="${last?1:0.25+i*0.1}" ${last?'stroke="#fff" stroke-width="3"':''}/>`});
-  $('zone').innerHTML=s;const hh=+S.height;$('zsub').textContent=hh>=48&&hh<=90?`2027 ABS · ${Math.floor(hh/12)}'${hh%12}"`:'Standard zone';
+  // Pitch Board concept C zone: 104x130 white box, 3x3 grid, one 20px dot in the pitch colour
+  const z=zoneBox(),M=18,BW=104,BH=130,W=BW+2*M,H=BH+2*M;
+  const X=v=>M+(v+z.half)/(2*z.half)*BW,Y=v=>M+(z.top-v)/(z.top-z.bot)*BH,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  let s=`<rect x="${M+1}" y="${M+1}" width="${BW-2}" height="${BH-2}" fill="rgba(0,0,0,.25)" stroke="#fff" stroke-width="2"/>`;
+  for(let k=1;k<3;k++){const gx=M+k*BW/3,gy=M+k*BH/3;s+=`<line x1="${gx}" y1="${M+2}" x2="${gx}" y2="${M+BH-2}" stroke="#555"/><line x1="${M+2}" y1="${gy}" x2="${M+BW-2}" y2="${gy}" stroke="#555"/>`}
+  const p=hist[hist.length-1];
+  if(p)s+=`<circle cx="${cl(X(p.px),10,W-10)}" cy="${cl(Y(p.pz),10,H-10)}" r="9" fill="${p.c}" stroke="#fff" stroke-width="2"/>`;
+  const zs=$('zone');zs.setAttribute('viewBox',`0 0 ${W} ${H}`);zs.innerHTML=s;
+  const hh=+S.height;$('zsub').textContent=hh>=48&&hh<=90?`2027 ABS · ${Math.floor(hh/12)}'${hh%12}"`:'Standard zone';
   const call=$('call');
   if(e&&e.px!=null&&e.pz!=null){const k=Math.abs(e.px)<=z.half+BALL_R&&e.pz>=z.bot-BALL_R&&e.pz<=z.top+BALL_R;call.textContent=k?'IN ZONE':'OUT OF ZONE';call.className=k?'k':'';fitT(call,32)}
 }
