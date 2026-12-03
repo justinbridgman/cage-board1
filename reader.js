@@ -42,11 +42,11 @@
 
   const R = {
     state: 'off', found: [], layout: null, stream: null, vid: document.createElement('video'), onEvent: null, msg: '',
-    raw: {}, cv: document.createElement('canvas'), cc: null, wFull: null, wNum: null, run: 0, miss: 0, last: {}, prev: {}, sent: { p: '', h: '' },
+    raw: {}, hist: {}, count: { p: 0, h: 0 }, sentSpeed: null, sentEV: null, cv: document.createElement('canvas'), cc: null, wFull: null, wNum: null, run: 0, miss: 0, last: {}, prev: {}, sent: { p: '', h: '' },
   };
   R.vid.muted = true; R.vid.playsInline = true; R.cc = R.cv.getContext('2d', { willReadFrequently: true });
   try { R.layout = JSON.parse(localStorage.getItem('tmLayout') || 'null'); R.flip = localStorage.getItem('tmFlip') === '1'; } catch (e) {}
-  R.setFlip = on => { R.flip = !!on; try { localStorage.setItem('tmFlip', on ? '1' : ''); } catch (e) {} R.layout = null; };
+  R.setFlip = on => { R.flip = !!on; try { localStorage.setItem('tmFlip', on ? '1' : ''); } catch (e) {} R.layout = null; R.hist = {}; };
   const saveLayout = () => { try { localStorage.setItem('tmLayout', JSON.stringify(R.layout)); } catch (e) {} };
 
   function loadLib() {
@@ -56,7 +56,7 @@
   async function workers() {
     await loadLib();
     const opt = { workerPath: base + 'worker.min.js', corePath: base + 'core', langPath: base + 'lang', gzip: true };
-    if (!R.wFull) R.wFull = await Tesseract.createWorker('eng', 1, opt);
+    if (!R.wFull) { R.wFull = await Tesseract.createWorker('eng', 1, opt); await R.wFull.setParameters({ tessedit_pageseg_mode: '11' }); }   // sparse text: labels and numbers scattered in tiles
     if (!R.wNum) { R.wNum = await Tesseract.createWorker('eng', 1, opt); await R.wNum.setParameters({ tessedit_char_whitelist: '0123456789.-', tessedit_pageseg_mode: '7' }); }
   }
   // grab a frame, grayscale, dark text on light background (TrackMan is usually light-on-dark)
@@ -72,7 +72,7 @@
   function crop(r, f) {
     const pad = { x: r.w * f.W * 0.6 + 10, y: r.h * f.H * 0.3 + 6 };
     const x = Math.max(0, (r.x * f.W) - pad.x), y = Math.max(0, (r.y * f.H) - pad.y), w = Math.min(f.W - x, r.w * f.W + 2 * pad.x), h = Math.min(f.H - y, r.h * f.H + 2 * pad.y);
-    const c = document.createElement('canvas'), k = Math.max(1, Math.min(5, 70 / (r.h * f.H || 1))), M = 24;
+    const c = document.createElement('canvas'), k = Math.max(0.25, Math.min(5, 60 / (r.h * f.H || 1))), M = 24;
     c.width = Math.round(w * k) + 2 * M; c.height = Math.round(h * k) + 2 * M;
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(R.cv, x, y, w, h, M, M, c.width - 2 * M, c.height - 2 * M);
     const im = g.getImageData(0, 0, c.width, c.height), d = im.data; let lo = 255, hi = 0;
@@ -83,59 +83,91 @@
 
   async function locate() {
     R.state = 'finding'; R.msg = 'Finding the numbers on the TrackMan screen…';
-    const f = frame(Math.min(1, 1800 / (R.vid.videoWidth || 1800))); if (!f) { R.state = 'waiting'; return false; }
-    const res = await R.wFull.recognize(R.cv);
-    const words = []; for (const ln of (res.data.lines || [])) for (const w of ln.words || []) words.push({ t: w.text, b: w.bbox, line: ln });
-    // label matches: longest run of up to 4 words on one line that equals a known label
-    const labels = [], used = new Set();
-    for (const ln of (res.data.lines || [])) {
-      const ws = (ln.words || []);
-      for (let i = 0; i < ws.length; i++) {
-        for (let n = Math.min(4, ws.length - i); n >= 1; n--) {
-          const grp = ws.slice(i, i + n), key = norm(grp.map(w => w.text).join(''));
-          if (!key || SKIP.includes(key)) { if (SKIP.includes(key)) { grp.forEach(w => used.add(w)); i += n - 1; break; } continue; }
-          const hits = Object.keys(FIELDS).filter(k => FIELDS[k][1].includes(key));
-          if (hits.length) {
-            const b = { x0: Math.min(...grp.map(w => w.bbox.x0)), y0: Math.min(...grp.map(w => w.bbox.y0)), x1: Math.max(...grp.map(w => w.bbox.x1)), y1: Math.max(...grp.map(w => w.bbox.y1)) };
-            labels.push({ key, fields: key === 'spinrate' || key === 'spin' ? ['spin', 'hitSpin'] : key === 'speed' || key === 'velocity' ? ['speed', 'exitVelo'] : hits, b });
-            grp.forEach(w => used.add(w)); i += n - 1; break;
+    const base = Math.min(1, 1800 / (R.vid.videoWidth || 1800));
+    // read the screen at several sizes (big numbers read better small, small labels better big) and pool what's found,
+    // in 0–1 screen coordinates
+    const labels = [], numsAll = [], textsAll = [], clocksAll = [];
+    const ingest = (res, nb) => {
+      for (const ln of (res.data.lines || [])) {
+        const ws = (ln.words || []).map(w => ({ t: w.text, b: nb(w.bbox) })), used = new Set();
+        for (let i = 0; i < ws.length; i++) {
+          for (let n = Math.min(4, ws.length - i); n >= 1; n--) {
+            const grp = ws.slice(i, i + n), key = norm(grp.map(w => w.t).join(''));
+            if (!key) continue;
+            if (SKIP.includes(key)) { grp.forEach(w => used.add(w)); i += n - 1; break; }
+            const hits = Object.keys(FIELDS).filter(k => FIELDS[k][1].includes(key));
+            if (hits.length) {
+              const b = { x0: Math.min(...grp.map(w => w.b.x0)), y0: Math.min(...grp.map(w => w.b.y0)), x1: Math.max(...grp.map(w => w.b.x1)), y1: Math.max(...grp.map(w => w.b.y1)) };
+              labels.push({ key, fields: key === 'spinrate' || key === 'spin' ? ['spin', 'hitSpin'] : key === 'speed' || key === 'velocity' ? ['speed', 'exitVelo'] : hits, b });
+              grp.forEach(w => used.add(w)); i += n - 1; break;
+            }
           }
         }
+        for (const w of ws) {
+          if (used.has(w)) continue;
+          if (/^\d{1,2}:\d{2}$/.test(w.t)) clocksAll.push({ w, b: w.b });
+          else if (numOf(w.t) != null && /\d/.test(w.t)) numsAll.push({ w, b: w.b });
+          else if (/^[A-Za-z][A-Za-z-]{2,}$/.test(w.t)) textsAll.push({ w, b: w.b });
+        }
+      }
+    };
+    let f0 = null;
+    // 1) the whole screen at several sizes (big numbers read better small)
+    for (const sc of [1, 0.85, 0.65, 0.45, 0.3]) {
+      const f = frame(base * sc); if (!f) { R.state = 'waiting'; return false; } f0 = f0 || f;
+      ingest(await R.wFull.recognize(R.cv), b => ({ x0: b.x0 / f.W, y0: b.y0 / f.H, x1: b.x1 / f.W, y1: b.y1 / f.H }));
+    }
+    // 2) thin horizontal strips, so small labels aren't drowned out by the big numbers beside them
+    {
+      const f = frame(base); const strip = document.createElement('canvas'), sg = strip.getContext('2d');
+      const SH = 0.12, STEP = 0.06, M = 16;
+      for (let y = 0; y < 1 - SH / 2; y += STEP) {
+        const y0 = Math.round(y * f.H), h = Math.round(Math.min(SH, 1 - y) * f.H);
+        strip.width = f.W + 2 * M; strip.height = h + 2 * M; sg.fillStyle = '#fff'; sg.fillRect(0, 0, strip.width, strip.height);
+        sg.drawImage(R.cv, 0, y0, f.W, h, M, M, f.W, h);
+        ingest(await R.wFull.recognize(strip), b => ({ x0: (b.x0 - M) / f.W, y0: (b.y0 - M + y0) / f.H, x1: (b.x1 - M) / f.W, y1: (b.y1 - M + y0) / f.H }));
       }
     }
+    // the same thing seen at several sizes: keep one (labels by name, values by place; prefer a reading with a decimal point)
+    const overlap = (a, b) => { const ix = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), iy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (ix <= 0 || iy <= 0) return 0; return ix * iy / Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (b.x1 - b.x0) * (b.y1 - b.y0)); };
+    const dedupe = (arr, same) => { const out = []; for (const x of arr) { const j = out.findIndex(y => same(x, y)); if (j < 0) out.push(x); else if (/\./.test(x.w ? x.w.t : '') && !/\./.test(out[j].w ? out[j].w.t : '')) out[j] = x; } return out; };
+    const L = dedupe(labels, (a, b) => a.key === b.key && overlap(a.b, b.b) > 0.3);
+    const nums = dedupe(numsAll, (a, b) => overlap(a.b, b.b) > 0.4), texts = dedupe(textsAll, (a, b) => overlap(a.b, b.b) > 0.4), clocks = dedupe(clocksAll, (a, b) => overlap(a.b, b.b) > 0.4);
     // ambiguous labels (Spin Rate, Speed) go to whichever group's labels they sit closest to
-    const cen = g => { const L = labels.filter(l => l.fields.length === 1 && FIELDS[l.fields[0]][0] === g); if (!L.length) return null; return { x: L.reduce((a, l) => a + (l.b.x0 + l.b.x1) / 2, 0) / L.length, y: L.reduce((a, l) => a + (l.b.y0 + l.b.y1) / 2, 0) / L.length }; };
+    const cen = g => { const Q = L.filter(l => l.fields.length === 1 && FIELDS[l.fields[0]][0] === g); if (!Q.length) return null; return { x: Q.reduce((a, l) => a + (l.b.x0 + l.b.x1) / 2, 0) / Q.length, y: Q.reduce((a, l) => a + (l.b.y0 + l.b.y1) / 2, 0) / Q.length }; };
     const cp = cen('p'), ch = cen('h');
-    for (const l of labels) if (l.fields.length > 1) {
+    for (const l of L) if (l.fields.length > 1) {
       const c = { x: (l.b.x0 + l.b.x1) / 2, y: (l.b.y0 + l.b.y1) / 2 }, d = q => q ? Math.hypot(q.x - c.x, q.y - c.y) : 1e9;
-      const g = d(cp) <= d(ch) ? 'p' : 'h'; l.fields = l.fields.filter(k => FIELDS[k][0] === g).slice(0, 1);
+      const g = (cp || ch) ? (d(cp) <= d(ch) ? 'p' : 'h') : FIELDS[l.fields[0]][0]; l.fields = l.fields.filter(k => FIELDS[k][0] === g).slice(0, 1);
     }
-    // pair each label with the nearest number below it or to its right
-    const nums = words.filter(w => !used.has(w) && numOf(w.t) != null && /\d/.test(w.t) && !/^\d{1,2}:\d{2}$/.test(w.t)).map(w => ({ w, b: w.b }));
-    const texts = words.filter(w => !used.has(w) && /^[A-Za-z][A-Za-z-]{2,}$/.test(w.t)).map(w => ({ w, b: w.b }));
-    const clocks = words.filter(w => !used.has(w) && /^\d{1,2}:\d{2}$/.test(w.t)).map(w => ({ w, b: w.b }));
+    // pair each label with the nearest value below it or to its right
     const pairs = [];
-    for (const l of labels) {
+    for (const l of L) {
       const k = l.fields[0]; if (!k) continue;
       const lh = l.b.y1 - l.b.y0, lcx = (l.b.x0 + l.b.x1) / 2;
       for (const n of (TEXT[k] === 'word' ? texts : TEXT[k] === 'clock' ? clocks : nums)) {
-        const ncx = (n.b.x0 + n.b.x1) / 2, dy = n.b.y0 - l.b.y1, dx = n.b.x0 - l.b.x1;
-        let s = null;
-        if (dy > -lh * 0.3 && dy < lh * 5 && Math.abs(ncx - lcx) < Math.max(l.b.x1 - l.b.x0, n.b.x1 - n.b.x0) * 1.2) s = Math.max(0, dy) + Math.abs(ncx - lcx) * 0.5;
-        else if (Math.abs((n.b.y0 + n.b.y1) / 2 - (l.b.y0 + l.b.y1) / 2) < lh * 0.8 && dx > -2 && dx < lh * 10) s = dx * 0.8 + lh;
-        if (s != null) pairs.push({ k, l, n, s });
+        const ncx = (n.b.x0 + n.b.x1) / 2, nh = n.b.y1 - n.b.y0, dy = n.b.y0 - l.b.y1, dx = n.b.x0 - l.b.x1;
+        let sc = null, box = null;
+        if (overlap(l.b, n.b) > 0.5 && n.b.y1 > l.b.y1 + lh) { sc = 0.001; box = { x0: n.b.x0, y0: l.b.y1, x1: n.b.x1, y1: n.b.y1 }; }   // the value's box swallowed its label: the digits sit below the label
+        else if (dy > -lh * 0.3 && dy < Math.max(lh * 6, nh * 1.5) && Math.abs(ncx - lcx) < Math.max(l.b.x1 - l.b.x0, n.b.x1 - n.b.x0) * 1.2) sc = Math.max(0, dy) + Math.abs(ncx - lcx) * 0.5;
+        else if (Math.abs((n.b.y0 + n.b.y1) / 2 - (l.b.y0 + l.b.y1) / 2) < Math.max(lh, nh) * 0.8 && dx > -lh * 0.2 && dx < lh * 10) sc = dx * 0.8 + lh;
+        if (sc != null) pairs.push({ k, l, n, s: sc, box });
       }
     }
     pairs.sort((a, b) => a.s - b.s);
+    R.dbg = { labels: L.map(l => l.key + ':' + l.fields.join('/') + JSON.stringify(l.b)), nums: nums.map(n => n.w.t + JSON.stringify(n.b)), pairs: pairs.length };
     const layout = {}, taken = new Set(), found = [];
     for (const p of pairs) {
-      if (layout[p.k] || taken.has(p.n.w)) continue;
-      taken.add(p.n.w);
-      layout[p.k] = { dec: ((p.n.w.t.match(/\.(\d+)/) || [, ''])[1] || '').length, x: p.n.b.x0 / f.W, y: p.n.b.y0 / f.H, w: (p.n.b.x1 - p.n.b.x0) / f.W, h: (p.n.b.y1 - p.n.b.y0) / f.H, label: p.l.key, lb: { x: p.l.b.x0 / f.W, y: p.l.b.y0 / f.H, w: (p.l.b.x1 - p.l.b.x0) / f.W, h: (p.l.b.y1 - p.l.b.y0) / f.H } };
+      if (layout[p.k] || taken.has(p.n)) continue;
+      taken.add(p.n);
+      const vb = p.box || p.n.b;
+      layout[p.k] = { dec: ((p.n.w.t.match(/\.(\d+)/) || [, ''])[1] || '').length, x: vb.x0, y: vb.y0, w: vb.x1 - vb.x0, h: vb.y1 - vb.y0,
+        label: p.l.key, lb: { x: p.l.b.x0, y: p.l.b.y0, w: p.l.b.x1 - p.l.b.x0, h: p.l.b.y1 - p.l.b.y0 } };
       found.push(p.k);
     }
-    if (!found.some(k => k === 'speed' || k === 'exitVelo')) { R.state = 'notfound'; R.msg = 'Couldn’t find Pitch Speed or Exit Speed on that screen — show the TrackMan pitch screen and press Re-find.'; return false; }
-    R.layout = { fields: layout, aspect: f.w / f.h, at: Date.now() }; saveLayout(); R.miss = 0; R.state = 'reading'; R.msg = ''; return true;
+    if (!found.some(k => k === 'speed' || k === 'exitVelo')) { R.state = 'notfound'; R.msg = 'Couldn’t find Pitch Speed or Exit Velo on that screen — show the TrackMan screen with those numbers and press Re-find.'; return false; }
+    R.layout = { fields: layout, aspect: f0.w / f0.h, at: Date.now() }; saveLayout(); R.miss = 0; R.state = 'reading'; R.msg = ''; return true;
   }
 
   async function readPass() {
@@ -155,15 +187,18 @@
     }
     R.miss = ok < Math.max(1, tried * 0.4) ? R.miss + 1 : 0;
     if (R.miss > 15) { R.layout = null; return; } // screen changed: find the numbers again
-    // accept a value once it reads the same twice in a row
-    const stable = {}; for (const k in vals) if (R.prev[k] === vals[k]) stable[k] = vals[k];
-    R.prev = vals; Object.assign(R.last, stable);
+    // show every reading the moment it's read; small wobbles just correct the tile, a real change is a new pitch / swing
+    Object.assign(R.last, vals);
     const P = Object.keys(FIELDS).filter(k => FIELDS[k][0] === 'p'), H = Object.keys(FIELDS).filter(k => FIELDS[k][0] === 'h');
-    const pick = ks => { const o = {}; ks.forEach(k => { if (stable[k] != null) o[k] = stable[k]; }); return o; };
-    const sig = ks => ks.map(k => stable[k] ?? '').join('|');
-    const ps = sig(P.filter(k => k !== 'type')), hs = sig(H);
-    if (stable.speed != null && ps !== R.sent.p) { R.sent.p = ps; R.onEvent && R.onEvent('pitch', pick(P)); }
-    if (stable.exitVelo != null && hs !== R.sent.h) { R.sent.h = hs; R.onEvent && R.onEvent('hit', pick(H)); }
+    const pick = ks => { const o = {}; ks.forEach(k => { if (R.last[k] != null) o[k] = R.last[k]; }); return o; };
+    const sig = ks => ks.map(k => R.last[k] ?? '').join('|');
+    const changed = (ks, before) => { const b = before.split('|'), o = {}; ks.forEach((k, i) => { if (R.last[k] != null && String(R.last[k]) !== b[i]) o[k] = R.last[k]; }); return o; };
+    if (vals.speed != null && (R.sentSpeed == null || Math.abs(vals.speed - R.sentSpeed) >= 0.5)) {
+      R.sentSpeed = vals.speed; R.sent.p = sig(P); R.count.p++; R.onEvent && R.onEvent('pitch', pick(P));
+    } else if (sig(P) !== R.sent.p) { const ch = changed(P, R.sent.p); R.sent.p = sig(P); if (Object.keys(ch).length) R.onEvent && R.onEvent('update', ch); }
+    if (vals.exitVelo != null && (R.sentEV == null || Math.abs(vals.exitVelo - R.sentEV) >= 1)) {
+      R.sentEV = vals.exitVelo; R.sent.h = sig(H); R.count.h++; R.onEvent && R.onEvent('hit', pick(H));
+    } else if (sig(H) !== R.sent.h) { const ch = changed(H, R.sent.h); R.sent.h = sig(H); if (Object.keys(ch).length) R.onEvent && R.onEvent('update', ch); }
   }
 
   async function loop(id) {
@@ -172,19 +207,23 @@
       try {
         if (!R.vid.videoWidth) { R.state = 'waiting'; await new Promise(r => setTimeout(r, 400)); continue; }
         if (!R.layout || !R.layout.fields) {
-          if (await locate()) continue;
-          R.flip = !R.flip;                                   // maybe the camera mirrors the picture: try it the other way round
-          if (await locate()) { try { localStorage.setItem('tmFlip', R.flip ? '1' : ''); } catch (e) {} continue; }
-          R.flip = !R.flip; await new Promise(r => setTimeout(r, 2500)); continue;
+          let ok = false;
+          for (const fl of [R.flip, !R.flip]) {                // maybe the camera mirrors the picture: try it the other way round too
+            R.flip = fl;
+            if (await locate()) ok = true;
+            if (ok) break;
+          }
+          if (ok) { try { localStorage.setItem('tmFlip', R.flip ? '1' : ''); } catch (e) {} continue; }
+          R.flip = !R.flip; await new Promise(r => setTimeout(r, 1500)); continue;
         }
         R.state = 'reading'; await readPass();
       } catch (e) { console.warn('reader', e); await new Promise(r => setTimeout(r, 1000)); }
     }
   }
 
-  R.start = stream => { R.stop(); R.stream = stream; R.vid.srcObject = stream; R.vid.play().catch(() => {}); R.sent = { p: '', h: '' }; R.prev = {}; R.run++; loop(R.run);
+  R.start = stream => { R.stop(); R.stream = stream; R.vid.srcObject = stream; R.vid.play().catch(() => {}); R.sent = { p: '', h: '' }; R.prev = {}; R.hist = {}; R.sentSpeed = null; R.sentEV = null; R.run++; loop(R.run);
     stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (R.stream === stream) R.stop(); })); };
   R.stop = () => { R.run++; if (R.stream) R.stream.getTracks().forEach(t => t.stop()); R.stream = null; R.vid.srcObject = null; R.state = 'off'; };
-  R.relocate = () => { R.layout = null; R.sent = { p: '', h: '' }; };
+  R.relocate = () => { R.layout = null; R.sent = { p: '', h: '' }; R.hist = {}; R.sentSpeed = null; R.sentEV = null; };
   window.CageReader = R;
 })();

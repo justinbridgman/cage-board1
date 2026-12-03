@@ -1149,6 +1149,7 @@
       if (S.source !== 'screen') return;
       const v = {};
       for (const [k, x] of Object.entries(raw)) { if (!STATS[k]) continue; v[k] = typeof x === 'number' ? toImperial(k, x) : x; }
+      if (kind === 'update') { showReading(v); return; }
       if (kind === 'pitch') {
         let t = v.type && !/^(undefined|other|unknown|none)$/i.test(v.type) ? v.type : null;
         if (S.typeSource === 'estimate' || (!t && S.typeSource !== 'tagged' && v.speed != null)) t = estimator.classify(v, 'screen', null);
@@ -1177,7 +1178,7 @@
     const CR = screenSrc.CR; if (!CR) return;
     const st = CR.state, L = (CR.layout && CR.layout.fields) || {};
     const txt = { off: 'Not reading.', waiting: 'No picture from the TrackMan screen yet.', finding: 'Finding the numbers on the TrackMan screen…',
-      reading: `<b>Reading</b> ${Object.keys(L).length} numbers off the TrackMan screen.`, notfound: CR.msg, error: 'Reader error: ' + CR.msg }[st] || '';
+      reading: `<b>Reading</b> ${Object.keys(L).length} numbers off the TrackMan screen · sent to the board: <b>${CR.count.p}</b> pitches, <b>${CR.count.h}</b> hits${S.source !== 'screen' ? ' — <b>Source is not set to TrackMan portable</b>' : ''}.`, notfound: CR.msg, error: 'Reader error: ' + CR.msg }[st] || '';
     $('trStatus').innerHTML = txt;
     if (S.source === 'screen') {
       const tag = $('liveTag'), span = tag.querySelector('span'); tag.hidden = false;
