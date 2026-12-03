@@ -328,10 +328,12 @@
   <label>Source
     <select id="sSource">
       <option value="screen">TrackMan portable (B1) — read the TrackMan app screen</option>
+      <option value="live">TrackMan stadium system (Alex Box)</option>
       <option value="demo">Demo (made-up pitches)</option>
       <option value="off">Off</option>
     </select>
   </label>
+  <label>Stadium TrackMan feed address <input type="text" id="sFeed"></label>
   <div class="two">
     <label>Units from feed
       <select id="sUnits"><option value="auto">Auto-detect</option><option value="imperial">Imperial</option><option value="metric">Metric</option></select>
@@ -376,10 +378,11 @@
     title: 'LSU *Baseball*', sub: 'Alex Box Stadium',
     stats: ['speed', 'effVelo', 'spin', 'ivb', 'hb', 'type', 'exitVelo', 'launch', 'dist', 'hitSpin'],
     col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [], cam: '', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
-    camMode: 'ipad', camDev: '', code: '', trDev: '', source: 'screen', feed: '', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
+    camMode: 'ipad', camDev: '', code: '', trDev: '', source: 'screen', feed: 'ws://130.39.196.107/databroadcaster/broadcasthub', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
   }, store.get('settings', {}));
   if (S.zoneN !== 'hitter') S.zoneN = '1';
-  if (!store.get('portableDefault', false)) { if (S.source === 'live' || S.source === 'demo') S.source = 'screen'; S.feed = ''; store.set('portableDefault', true); }   // cage: TrackMan portable is the data source
+  if (!store.get('portableDefault', false)) { if (S.source === 'live' || S.source === 'demo') S.source = 'screen'; store.set('portableDefault', true); }
+  if (!S.feed) S.feed = 'ws://130.39.196.107/databroadcaster/broadcasthub';   // stadium TrackMan stays available as an option   // cage: TrackMan portable is the data source
   if (!store.get('q720at30', false)) { if (S.res === '960x540') S.res = '1280x720'; if (+S.fps === 25) S.fps = 30; store.set('q720at30', true); }
   if (!store.get('effVeloAdded', false)) {
     if (!S.stats.includes('effVelo') && S.stats.filter(k => ['type','speed','effVelo','spin','spinAxis','tilt','ivb','vb','hb','ext','relH','relSide','vRelAng','hRelAng','vaa','haa','speedDrop','plateH','plateSide','zoneTime','call'].includes(k)).length < 6) S.stats.push('effVelo');
@@ -1234,7 +1237,7 @@
     $('sZoneFt').value = Math.floor(S.zoneHeightIn / 12); $('sZoneIn').value = S.zoneHeightIn % 12; $('sNoNameABS').checked = S.noNameABS;
     $('sCam').value = S.cam; $('sRes').value = S.res; $('sFps').value = String(S.fps); $('sDelay').value = S.delay; $('sZoom').value = S.zoom;
     $('sTypeSrc').value = S.typeSource;
-    $('sSource').value = S.source; $('sUnits').value = S.units; $('sClear').value = S.clearAfter; $('sSync').checked = S.sync;
+    $('sSource').value = S.source; $('sFeed').value = S.feed; $('sUnits').value = S.units; $('sClear').value = S.clearAfter; $('sSync').checked = S.sync;
   }
   // turn a metric on/off for its side (max per side), keep the catalog order
   function toggleStat(k, on) {
@@ -1448,6 +1451,7 @@
   $('sRes').addEventListener('change', e => { S.res = e.target.value; save(); cam.connect(); });
   $('sFps').addEventListener('change', e => { S.fps = +e.target.value; save(); cam.connect(); });
   $('sSource').addEventListener('change', e => { S.source = e.target.value; save(); applySource(); });
+  $('sFeed').addEventListener('change', e => { S.feed = e.target.value.trim(); save(); if (S.source === 'live') connectFeed(); });
   $('sUnits').addEventListener('change', e => { S.units = e.target.value; save(); });
   $('sTypeSrc').addEventListener('change', e => { S.typeSource = e.target.value; save(); });
 
