@@ -148,6 +148,67 @@
     return { zu: +((sx / n / W - z.x) / z.w).toFixed(3), zv: +((sy / n / H - z.y) / z.h).toFixed(3) };   // 0–1 across (catcher's view) and down the zone
   }
 
+  // ---- the big 3D strike zone in the middle of the Trajectory view: thin black 3×3 grid; the ball is a colored circle with a white ring ----
+  function findBigZone(img) {
+    const { width: W, height: H, data: d } = img;
+    const isDark = p => { const i = p * 4, mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); return mx < 85 && mx - mn < 60; };
+    // horizontal dark runs (allow 2-px breaks)
+    const runs = [], minL = Math.max(30, W / 45);
+    for (let y = 0; y < H; y++) { let x0 = -1, last = -9;
+      for (let x = 0; x <= W; x++) { const dk = x < W && isDark(y * W + x);
+        if (dk) { if (x - last > 3) { if (x0 >= 0 && last - x0 >= minL) runs.push({ y, x0, x1: last }); x0 = x; } last = x; } }
+      if (x0 >= 0 && last - x0 >= minL) runs.push({ y, x0, x1: last }); }
+    // group runs by their left end; a zone = ≥3 of its 4 lines (top, two inner, bottom) evenly spaced, same left end
+    let best = null; const tol = Math.max(3, W / 500);
+    const byX = []; for (const r of runs) { let g = byX.find(g => Math.abs(g.x0 - r.x0) <= tol); if (!g) byX.push(g = { x0: r.x0, rs: [] }); g.rs.push(r); }
+    for (const g of byX) {
+      const w = g.rs.map(r => r.x1 - r.x0).sort((a, b) => b - a)[0]; if (w < minL) continue;
+      const ys = []; for (const r of g.rs.sort((a, b) => a.y - b.y)) { if (r.x1 - r.x0 < w * 0.45) continue; const l = ys[ys.length - 1]; if (l && r.y - l.y1 <= 2) l.y1 = r.y; else ys.push({ y0: r.y, y1: r.y }); }
+      const L = ys.map(q => (q.y0 + q.y1) / 2); if (L.length < 3) continue;
+      for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) for (const steps of [1, 2, 3]) {
+        const sp = (L[b] - L[a]) / steps; if (sp < w * 0.25 || sp > w * 0.7) continue;
+        for (let off = 0; off + steps <= 3; off++) {   // L[a] is line number off (0 = top)
+          const top = L[a] - off * sp; let hit = 0; for (let k = 0; k < 4; k++) if (L.some(y => Math.abs(y - (top + k * sp)) < sp * 0.08)) hit++;
+          if (hit >= 3 && (!best || hit > best.hit || (hit === best.hit && w > best.w))) best = { hit, x0: g.x0, w, top, h: 3 * sp };
+        }
+      }
+    }
+    if (!best) return null;
+    return { x: best.x0 / W, y: best.top / H, w: best.w / W, h: best.h / H };
+  }
+  function readBall(img, z) {
+    const { width: W, height: H, data: d } = img;
+    const X0 = Math.max(0, Math.round((z.x - z.w * 1.2) * W)), X1 = Math.min(W - 1, Math.round((z.x + z.w * 2.2) * W)), Y0 = Math.max(0, Math.round((z.y - z.h * 1.0) * H)), Y1 = Math.min(H - 1, Math.round((z.y + z.h * 1.6) * H));
+    const BW = X1 - X0 + 1, BH = Y1 - Y0 + 1, wh = new Uint8Array(BW * BH), col = new Uint8Array(BW * BH);
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const i = ((y + Y0) * W + x + X0) * 4, mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (mx > 225 && mx - mn < 40) wh[y * BW + x] = 1; else if (mx - mn > 70) col[y * BW + x] = 1; }
+    // white pixels with colored pixels close on both sides = the ring
+    const zw = z.w * W, rr = Math.max(2, Math.round(zw * 0.04)), ring = new Uint8Array(BW * BH);
+    for (let y = rr; y < BH - rr; y++) for (let x = rr; x < BW - rr; x++) { const p = y * BW + x; if (!wh[p]) continue;
+      let n = 0; for (const [dx, dy] of [[rr, 0], [-rr, 0], [0, rr], [0, -rr], [rr, rr], [-rr, -rr], [rr, -rr], [-rr, rr]]) if (col[p + dy * BW + dx]) n++;
+      if (n >= 3) ring[p] = 1; }
+    const seen = new Uint8Array(BW * BH); let best = null;
+    for (let p = 0; p < BW * BH; p++) { if (!ring[p] || seen[p]) continue;
+      const st = [p], pts = []; seen[p] = 1;
+      while (st.length) { const q = st.pop(); pts.push(q); const x = q % BW, y = (q / BW) | 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const r = q + dy * BW + dx; if (x + dx >= 0 && x + dx < BW && y + dy >= 0 && y + dy < BH && ring[r] && !seen[r]) { seen[r] = 1; st.push(r); } } }
+      if (pts.length < 8) continue;
+      // fit a circle (least squares)
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0, sz = 0; const n = pts.length;
+      for (const q of pts) { const x = q % BW, y = (q / BW) | 0, zz = x * x + y * y; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; sxz += x * zz; syz += y * zz; sz += zz; }
+      const A = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]], B = [-sxz, -syz, -sz];
+      const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+      const D = det(A); if (!D) continue; const sol = [0, 1, 2].map(c => det(A.map((row, i) => row.map((v, j) => j === c ? B[i] : v))) / D);
+      const cx = -sol[0] / 2, cy = -sol[1] / 2, r = Math.sqrt(Math.max(0, cx * cx + cy * cy - sol[2]));
+      if (r < zw * 0.03 || r > zw * 0.25) continue;
+      let err = 0; for (const q of pts) err += Math.abs(Math.hypot(q % BW - cx, ((q / BW) | 0) - cy) - r); err /= n;
+      if (err > r * 0.15) continue;   // not round: a chalk line or plate edge
+      const sc = n / (1 + err); if (!best || sc > best.sc) best = { sc, cx: cx + X0, cy: cy + Y0 };
+    }
+    if (!best) return null;
+    return { zu: +((best.cx / W - z.x) / z.w).toFixed(3), zv: +((best.cy / H - z.y) / z.h).toFixed(3) };
+  }
+
   async function locate(fl = R.flip) {
     R.state = 'finding'; R.msg = 'Finding the numbers on the TrackMan screen…';
     const base = Math.min(1, 1800 / (R.vid.videoWidth || 1800));
@@ -254,8 +315,8 @@
           if (!found.includes(k)) found.push(k);
         }
         delete layout.bearing; R.view = 'trajectory';
-        const img = colorFrame(); R.mini = img ? findMiniZone(img) : null;
-      } else { R.view = 'numbers'; R.mini = null; }
+        const img = colorFrame(); R.big = img ? findBigZone(img) : null; R.mini = !R.big && img ? findMiniZone(img) : null;
+      } else { R.view = 'numbers'; R.mini = null; R.big = null; }
     }
     if (!found.some(k => k === 'speed' || k === 'exitVelo')) { R.state = 'notfound'; R.msg = 'Couldn’t find Pitch Speed or Exit Velo on that screen — show the TrackMan screen with those numbers and press Re-find.'; return false; }
     R.layout = { fields: layout, aspect: f0.w / f0.h, at: Date.now() }; saveLayout(); R.miss = 0; R.state = 'reading'; R.msg = ''; return true;
@@ -304,7 +365,7 @@
     }
     R.miss = ok < Math.max(1, tried * 0.4) ? R.miss + 1 : 0;
     if (R.miss > 15) { R.layout = null; return; } // screen changed: find the numbers again
-    if (R.mini) { const img = colorFrame(), t = img && readTag(img, R.mini); if (t) { R.loc = t; R.raw.zone = t.zu + ', ' + t.zv; } }
+    if (R.big || R.mini) { const img = colorFrame(), t = img && (R.big ? readBall(img, R.big) : readTag(img, R.mini)); if (t) { R.loc = t; R.raw.zone = t.zu + ', ' + t.zv; } }
     // show every reading the moment it's read; small wobbles just correct the tile, a real change is a new pitch / swing
     Object.assign(R.last, vals);
     const P = Object.keys(FIELDS).filter(k => FIELDS[k][0] === 'p'), H = Object.keys(FIELDS).filter(k => FIELDS[k][0] === 'h');
@@ -315,8 +376,8 @@
       R.sentSpeed = vals.speed; R.sent.p = sig(P); R.count.p++; R.onEvent && R.onEvent('pitch', pick(P));
     } else if (sig(P) !== R.sent.p) { const ch = changed(P, R.sent.p); R.sent.p = sig(P); if (Object.keys(ch).length) R.onEvent && R.onEvent('update', ch); }
     if (vals.exitVelo != null && (R.sentEV == null || Math.abs(vals.exitVelo - R.sentEV) >= 1)) {
-      R.sentEV = vals.exitVelo; R.sent.h = sig(H); R.count.h++; R.sentLoc = R.loc ? R.loc.zu + ',' + R.loc.zv : ''; R.onEvent && R.onEvent('hit', Object.assign(pick(H), R.mini && R.loc ? R.loc : {}));
-    } else if (R.mini && R.loc && R.loc.zu + ',' + R.loc.zv !== R.sentLoc && R.count.h) { R.onEvent && R.onEvent('update', Object.assign(changed(H, R.sent.h), R.loc)); R.sent.h = sig(H); R.sentLoc = R.loc.zu + ',' + R.loc.zv; }
+      R.sentEV = vals.exitVelo; R.sent.h = sig(H); R.count.h++; R.sentLoc = R.loc ? R.loc.zu + ',' + R.loc.zv : ''; R.onEvent && R.onEvent('hit', Object.assign(pick(H), (R.big || R.mini) && R.loc ? R.loc : {}));
+    } else if ((R.big || R.mini) && R.loc && R.loc.zu + ',' + R.loc.zv !== R.sentLoc && R.count.h) { R.onEvent && R.onEvent('update', Object.assign(changed(H, R.sent.h), R.loc)); R.sent.h = sig(H); R.sentLoc = R.loc.zu + ',' + R.loc.zv; }
     else if (sig(H) !== R.sent.h) { const ch = changed(H, R.sent.h); R.sent.h = sig(H); if (Object.keys(ch).length) R.onEvent && R.onEvent('update', ch); }
   }
 
