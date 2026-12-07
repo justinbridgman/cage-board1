@@ -624,7 +624,7 @@
       requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
-    return { add, clear, last: () => pitches[pitches.length - 1], setBatter: b => { if (b) liveBatter = b; } };
+    return { add, clear, zoneNow: () => currentZone() || { half: PLATE_HALF, bot: Z_BOT, top: Z_TOP }, last: () => pitches[pitches.length - 1], setBatter: b => { if (b) liveBatter = b; } };
   })();
 
   // ---------------- contact point ----------------
@@ -1175,6 +1175,9 @@
       if (S.source !== 'screen') return;
       const v = {};
       for (const [k, x] of Object.entries(raw)) { if (!STATS[k]) continue; v[k] = typeof x === 'number' ? toImperial(k, x) : x; }
+      if (raw.zu != null && raw.zv != null) {   // where the ball crossed, from TrackMan's little zone card → the board's zone for this hitter
+        const Z = zone.zoneNow(); v.plateSide = +((raw.zu - 0.5) * 2 * Z.half).toFixed(3); v.plateH = +(Z.top - raw.zv * (Z.top - Z.bot)).toFixed(3);
+      }
       if (kind === 'update') { showReading(v); return; }
       if (kind === 'pitch') {
         let t = v.type && !/^(undefined|other|unknown|none)$/i.test(v.type) ? v.type : null;
