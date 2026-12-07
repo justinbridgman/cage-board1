@@ -288,6 +288,9 @@
     <label class="row" style="align-self:end"><input type="checkbox" id="sNoNameABS"> No hitter name from TrackMan → use the 2027 zone at this height</label>
   </div>
   <div class="two">
+    <label>Strike zone seen from
+      <select id="sZoneView"><option value="pitcher">Pitcher's view (1B on the left)</option><option value="catcher">Catcher's view (1B on the right)</option></select>
+    </label>
     <label>Pitches shown
       <select id="sZoneN"><option value="1">Current pitch only</option><option value="hitter">Every pitch to this hitter</option></select>
     </label>
@@ -381,7 +384,7 @@
   const S = Object.assign({
     title: 'LSU *Baseball*', sub: 'Alex Box Stadium',
     stats: ['speed', 'effVelo', 'spin', 'ivb', 'hb', 'type', 'exitVelo', 'launch', 'dist', 'hitSpin'],
-    col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [], cam: '', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
+    col: 250, fill: 'fill', center: 'video', venue: 'Alex Box Stadium', cpN: '1', chalkIn: 2, hotLook: 'gold', zoneN: '1', zoneView: 'pitcher', zoneBatter: 'auto', zoneHeightIn: 72, noNameABS: true, cams: [], cam: '', res: '1280x720', fps: 30, delay: 2.5, zoom: 100,
     camMode: 'ipad', webUrl: 'https://webcast.airdroid.com/', camDev: '', code: '', trDev: '', source: 'screen', feed: 'ws://130.39.196.107/databroadcaster/broadcasthub', units: 'auto', clearAfter: 0, sync: false, typeSource: 'auto',
   }, store.get('settings', {}));
   if (S.zoneN !== 'hitter') S.zoneN = '1';
@@ -585,9 +588,10 @@
         const wx0 = -1.5, wx1 = 1.5, wy0 = 0.8, wy1 = 4.1;
         const ppf = Math.min((W - 2 * pad) / (wx1 - wx0), (H - 2 * pad) / (wy1 - wy0)), cx = W / 2;
         const baseY = H / 2 + (wy1 - wy0) * ppf / 2;
-        const X = fx => cx + fx * ppf, Y = fy => baseY - (fy - wy0) * ppf;
+        const VS = S.zoneView === 'catcher' ? 1 : -1;   // TrackMan side is + toward 1B: catcher's view puts 1B on the right, pitcher's view on the left
+        const X = fx => cx + VS * fx * ppf, Y = fy => baseY - (fy - wy0) * ppf;
         const Z = currentZone() || { half: PLATE_HALF, bot: Z_BOT, top: Z_TOP };
-        const zl = X(-Z.half), zr = X(Z.half), zt = Y(Z.top), zb = Y(Z.bot);
+        const zl = Math.min(X(-Z.half), X(Z.half)), zr = Math.max(X(-Z.half), X(Z.half)), zt = Y(Z.top), zb = Y(Z.bot);
         const s = ppf / 80;   // line/text scale relative to the overlay panel
         ctx.strokeStyle = '#6E6E6E'; ctx.lineWidth = Math.max(1, 1.5 * s);
         for (const k of [1, 2]) { const gx = zl + (zr - zl) * k / 3, gy = zt + (zb - zt) * k / 3;
@@ -1266,7 +1270,7 @@
       zb.add(new Option('Standard zone (17 in × 1.5–3.5 ft)', 'standard'));
       Object.keys(HEIGHT_IN).sort().forEach(n => zb.add(new Option(`${n} (${Math.floor(HEIGHT_IN[n] / 12)}'${HEIGHT_IN[n] % 12}")`, n)));
     }
-    zb.value = S.zoneBatter; $('sZoneN').value = String(S.zoneN);
+    zb.value = S.zoneBatter; $('sZoneN').value = String(S.zoneN); $('sZoneView').value = S.zoneView || 'pitcher';
     $('sZoneFt').value = Math.floor(S.zoneHeightIn / 12); $('sZoneIn').value = S.zoneHeightIn % 12; $('sNoNameABS').checked = S.noNameABS;
     $('sCam').value = S.cam; $('sRes').value = S.res; $('sFps').value = String(S.fps); $('sDelay').value = S.delay; $('sZoom').value = S.zoom;
     $('sTypeSrc').value = S.typeSource;
@@ -1403,6 +1407,7 @@
   $('sCenter').addEventListener('change', e => setCenter(e.target.value));
   document.querySelectorAll('.centerSwitch button').forEach(b => b.addEventListener('click', () => setCenter(b.dataset.c)));
   $('sZoneN').addEventListener('change', e => { S.zoneN = e.target.value; save(); });
+  $('sZoneView').addEventListener('change', e => { S.zoneView = e.target.value; save(); });
   $('sZoneBatter').addEventListener('change', e => { S.zoneBatter = e.target.value; save(); });
   const setHeight = () => { const ft = +$('sZoneFt').value || 0, inch = +$('sZoneIn').value || 0; const h = ft * 12 + inch;
     if (h >= 48 && h <= 90) { S.zoneHeightIn = h; save(); } };
