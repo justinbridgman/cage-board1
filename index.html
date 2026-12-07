@@ -680,14 +680,21 @@
           ctx.fillRect(sg < 0 ? xout : xout - cwPx, chalkY0, cwPx, chalkY1 - chalkY0);  // outside line
         }
 
-        // depth guide lines every 6 in from the back tip, labeled in inches
+        // depth guide lines
         ctx.font = `600 ${Math.round(15 * s)}px ${F}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         const gl0 = X(-bi) + 8 * s, gl1 = X(bi) - 8 * s;   // guide lines run between the inch labels and the right-hand chalk
-        for (let inch = 0; inch <= 42; inch += 6) {
-          const yy = Y(inch / 12);
-          ctx.strokeStyle = inch === 17 ? 'rgba(253,208,35,.6)' : 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.5 * s;
+        // every 6 in measured from the FRONT of the plate (gold line); the three out-front lines are labeled 6in / 12in / 18in
+        for (let off = -12; off <= 24; off += 6) {
+          if (!off) continue;
+          const yy = Y((17 + off) / 12);
+          ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.5 * s;
           ctx.beginPath(); ctx.moveTo(gl0, yy); ctx.lineTo(gl1, yy); ctx.stroke();
+          if (off > 0 && off <= 18) {
+            ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.font = `500 ${Math.round(12 * s)}px ${F}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+            ctx.fillText(off + 'in', gl0 + 4 * s, yy - 3 * s);
+          }
         }
+        ctx.textBaseline = 'middle';
         // front of the plate (17 in) marked in gold
         ctx.setLineDash([10 * s, 8 * s]); ctx.strokeStyle = 'rgba(253,208,35,.85)'; ctx.lineWidth = 2.5 * s;
         ctx.beginPath(); ctx.moveTo(gl0, Y(PLATE)); ctx.lineTo(gl1, Y(PLATE)); ctx.stroke(); ctx.setLineDash([]);
