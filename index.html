@@ -239,18 +239,13 @@
 
   <h3>Banner</h3>
   <label>Bottom-left text <input type="text" id="sVenue"></label>
-  <h3>TrackMan portable (app screen)</h3>
-  <div class="note">Connect the TrackMan iPad to this computer: iPad → USB-C-to-HDMI adapter → HDMI cable → HDMI capture dongle → USB port. Pick the dongle below and press Read it. The board finds each labelled number once, remembers where it sits, then reads it live. Keep the same TrackMan screen up; press Re-find if you change it.</div>
-  <label>TrackMan screen comes from <select id="sTrDev"></select></label>
-  <div class="btns"><button id="trUse" class="primary" type="button">Read it</button><button id="trShare" type="button">Share a window</button><button id="trFind" type="button">Re-find numbers</button><button id="trStop" type="button">Stop</button></div>
+  <h3>TrackMan</h3>
+  <label>Capture dongle <select id="sTrDev"></select></label>
+  <div class="btns"><button id="trUse" class="primary" type="button">Read it</button><button id="trFind" type="button">Re-find numbers</button></div>
   <div class="status" id="trStatus">Not reading.</div>
   <canvas id="rdrPrev" width="340" height="191"></canvas>
   <div id="rdrList"></div>
-
-  <h3>Recorder (for testing the live feed)</h3>
-  <div class="note">Saves every pitch message the TrackMan feed sends, so the field names and units can be checked and the board fine-tuned later.</div>
-  <div class="status" id="recStatus"></div>
-  <div class="btns"><button id="recDownload" class="primary">Download recording</button><button id="recClear">Clear</button></div>
+  <div hidden><button id="trShare" type="button"></button><button id="trStop" type="button"></button><div id="recStatus"></div><button id="recDownload"></button><button id="recClear"></button></div>
 
   <h3>Banner logo</h3>
   <div class="note">Shows The Powerhouse logo. For the sharpest result, upload the original logo file (a PNG with a see-through background works best).</div>
