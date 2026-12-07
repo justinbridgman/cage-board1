@@ -283,7 +283,11 @@
     if (!glyphs || !glyphs.length) return str;
     let dg = String(str || '').replace(/\D/g, '');
     if (dg.length !== glyphs.length) { let o = ''; for (const gc of glyphs) { let t = gc.cls || ''; for (const w of [R.wNum10, R.wNum8, R.wNum]) { if (t) break; t = ((await w.recognize(gc)).data.text || '').replace(/\D/g, ''); } o += t[0] || '?'; } if (o.includes('?')) return str; dg = o; }
-    else dg = dg.split('').map((ch, i) => glyphs[i].cls || (ch === '1' || ch === '7' ? (ch === '1' ? '7' : ch) : ch)).join('');   // a "1" that isn't narrow is a 7
+    else { let o = ''; for (let i = 0; i < dg.length; i++) { const g = glyphs[i], ch = dg[i];
+        if (g.cls) o += g.cls;                                   // shape says 1 or 7
+        else if (ch === '1') { const t = ((await R.wNum10.recognize(g)).data.text || '').replace(/\D/g, ''); o += t && t[0] !== '1' ? t[0] : '7'; }   // a "1" that isn't narrow: look again
+        else o += ch; }
+      dg = o; }
     return dg;
   }
 
@@ -400,6 +404,36 @@
         delete layout.bearing; R.view = 'trajectory';
         const img = colorFrame(); R.big = img ? findBigZone(img) : null; R.mini = !R.big && img ? findMiniZone(img) : null;
       } else { R.view = 'numbers'; R.mini = null; R.big = null; }
+    }
+    // TrackMan Numerical view (fixed order): Exit Speed · Launch Angle · Distance / Spin Rate · Contact Depth · Contact Height / Contact Side
+    if (R.view !== 'trajectory') {
+      const GRID = [['exitspeed', 'launchangle', 'distance'], ['spinrate', 'contactdepth', 'contactheight'], ['contactside']];
+      const KEY = { exitspeed: 'exitVelo', launchangle: 'launch', distance: 'dist', spinrate: 'hitSpin', contactdepth: 'contactDepth', contactheight: 'contactHeight', contactside: 'contactSide' };
+      const at = []; for (let r = 0; r < 3; r++) for (let c = 0; c < GRID[r].length; c++) {
+        const ls = L.filter(l => l.key === GRID[r][c] || (GRID[r][c] === 'spinrate' && l.key === 'spin'));
+        // a label in the tile grid (not the little "Exit speed" menu on the left): pick the one lined up with the others
+        if (ls.length) at.push({ r, c, ls });
+      }
+      if (at.length >= 4 && new Set(at.map(a => a.r)).size >= 2) {
+        // label height & row/column positions from the labels found (largest label of each name = the tile title)
+        for (const a of at) a.l = a.ls.sort((x, y) => (y.b.y1 - y.b.y0) - (x.b.y1 - x.b.y0))[0];
+        const lh = med(at.map(a => a.l.b.y1 - a.l.b.y0));
+        const colX = [0, 1, 2].map(c => { const q = at.filter(a => a.c === c).map(a => (a.l.b.x0 + a.l.b.x1) / 2); return q.length ? med(q) : null; });
+        const rowY = [0, 1, 2].map(r => { const q = at.filter(a => a.r === r).map(a => a.l.b.y1); return q.length ? med(q) : null; });
+        const fill = arr => { const k = arr.map((v, i) => v == null ? null : [i, v]).filter(Boolean); if (k.length < 2) return null;
+          const sp = (k[k.length - 1][1] - k[0][1]) / (k[k.length - 1][0] - k[0][0]); return arr.map((v, i) => v ?? k[0][1] + sp * (i - k[0][0])); };
+        const cx = fill(colX), ry = fill(rowY);
+        if (cx && ry) {
+          const cw = Math.abs(cx[1] - cx[0]);
+          for (const k of Object.keys(layout)) if (Object.values(KEY).includes(k)) delete layout[k];
+          for (let r = 0; r < 3; r++) for (let c = 0; c < GRID[r].length; c++) {
+            const k = KEY[GRID[r][c]];
+            layout[k] = { exact: 1, parts: FTIN[k] ? 2 : 1, dec: DEC[k] || 0, x: cx[c] - cw * 0.46, y: ry[r] + lh * 1.2, w: cw * 0.92, h: lh * 6.4, label: 'grid' };
+            if (!found.includes(k)) found.push(k);
+          }
+          R.view = 'numerical';
+        }
+      }
     }
     if (!found.some(k => k === 'speed' || k === 'exitVelo')) { R.state = 'notfound'; R.msg = 'Couldn’t find Pitch Speed or Exit Velo on that screen — show the TrackMan screen with those numbers and press Re-find.'; return false; }
     R.layout = { fields: layout, aspect: f0.w / f0.h, at: Date.now() }; saveLayout(); R.miss = 0; R.state = 'reading'; R.msg = ''; return true;
