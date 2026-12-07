@@ -1215,7 +1215,7 @@
       const tag = $('liveTag'), span = tag.querySelector('span'); tag.hidden = false;
       tag.className = 'live' + (st === 'reading' ? ' on' : ''); span.textContent = st === 'reading' ? 'TRACKMAN LIVE' : st === 'finding' ? 'FINDING NUMBERS' : 'NO DATA';
       $('feedStatus').innerHTML = txt;
-      if (st === 'off') { span.textContent = 'TRACKMAN: PRESS S TO CONNECT'; $('feedStatus').innerHTML = 'Pick the TrackMan screen source under <b>TrackMan portable</b> below, then press Read it.'; }
+      if (st === 'off') { span.textContent = 'TRACKMAN: PRESS S TO CONNECT'; $('feedStatus').innerHTML = 'Pick the capture dongle under <b>TrackMan</b> above, then press Read it.'; }
     }
     if (!document.body.classList.contains('drawerOpen')) return;
     const c = $('rdrPrev'), g = c.getContext('2d'), v = CR.vid;
