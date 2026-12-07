@@ -1175,6 +1175,9 @@
       if (S.source !== 'screen') return;
       const v = {};
       for (const [k, x] of Object.entries(raw)) { if (!STATS[k]) continue; v[k] = typeof x === 'number' ? toImperial(k, x) : x; }
+      // contact location (TrackMan Numerical view): depth = ft in front of the back tip, side = ft toward 1B, height = ft off the ground
+      if (raw.contactDepth != null && raw.contactSide != null) { v.cpx = raw.contactDepth; v.cpz = raw.contactSide; }
+      if (raw.contactSide != null && raw.contactHeight != null) { v.plateSide = raw.contactSide; v.plateH = raw.contactHeight; }
       if (raw.zu != null && raw.zv != null) {   // where the ball crossed, from TrackMan's little zone card → the board's zone for this hitter
         const Z = zone.zoneNow(); v.plateSide = +((raw.zu - 0.5) * 2 * Z.half).toFixed(3); v.plateH = +(Z.top - raw.zv * (Z.top - Z.bot)).toFixed(3);
       }
